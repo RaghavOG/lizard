@@ -157,11 +157,35 @@ describe("dashboard query-builder", () => {
         viewChoice: "record",
         recordTitleField: "id",
         recordSubtitleField: "status",
+        recordImageField: "avatar_url",
       }),
     );
     expect(() => blockSpecSchema.parse(recordSpec)).not.toThrow();
     expect(recordSpec.query.sql).toContain("LIMIT 1");
     expect(recordSpec.linkTo).toBeUndefined();
+  });
+
+  test("supports dual measures on axis charts and server cacheSeconds", () => {
+    const dualLine = buildPanelBlockSpec(
+      baseDraft({
+        viewChoice: "line",
+        xColumn: "created_at",
+        timeGrain: "day",
+        aggregation: "sum",
+        measureColumn: "total_cents",
+        secondaryAggregation: "count_all",
+        cacheSeconds: 120,
+      }),
+    );
+    expect(() => blockSpecSchema.parse(dualLine)).not.toThrow();
+    expect(dualLine.cacheSeconds).toBe(120);
+    expect(dualLine.view).toEqual({
+      kind: "chart",
+      chartType: "line",
+      xField: "created_at",
+      yFields: ["sum_total_cents", "count"],
+    });
+    expect(dualLine.query.sql).toContain('SUM("total_cents") AS "sum_total_cents", COUNT(*) AS "count"');
   });
 
   test("promotes table columns to deduplicated query variables", () => {

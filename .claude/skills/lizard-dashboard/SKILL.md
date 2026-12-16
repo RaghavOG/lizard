@@ -118,7 +118,7 @@ Every imported `.json` file MUST conform to `dashboardExportSchema` (`lib/dashbo
 - `line`, `area`, `area-stacked`, `scatter`: Temporal `xField` values are auto-sorted chronologically and support **drag-to-brush time range selection** when `datetime` is active.
 - `bar`, `bar-stacked`, `bar-horizontal`, `pie`, `donut`: Clicking a bar/slice triggers **cross-filtering** if a dashboard variable has `name === xField`. `pie` and `donut` render up to 8 categories.
 - `heatmap`: `xField` (max 60 categories) × `seriesField` (Y categories, max 30) × `yFields[0]` (intensity).
-- `stat`: Displays the last row's `yFields[0]` value, colored by `thresholds`. If `> 1` rows are returned (e.g., ordered chronologically), automatically displays a **% delta badge** (first vs last row) and an **inline area sparkline**.
+- `stat`: Displays the **last row's** (`rows.at(-1)`) `yFields[0]` value, colored by `thresholds`. If `> 1` rows are returned (ordered chronologically), automatically displays a **% delta badge** (first vs last row) and an **inline area sparkline**. `thresholds.highIsBad` controls **both** threshold colors and delta badge color (defaults to `false` if omitted — set `highIsBad: true` for errors, latency, or open tickets).
 - `gauge`: Displays `rows[0][yFields[0]]` on a segmented radial arc (`0`–`100` or `1.25×` value) colored by `thresholds`.
 
 ### 2. Table (`view.kind = "table"`)
@@ -177,7 +177,7 @@ Every imported `.json` file MUST conform to `dashboardExportSchema` (`lib/dashbo
 - **PostgreSQL (`target: "single"`, `dialect: "postgres"`):** Qualify tables as `schema.table` (e.g., `public.orders`). Single `SELECT` only, no trailing semicolon, no comments.
 - **MySQL (`target: "single"`, `dialect: "mysql"`):** Use bare `table` names without a database prefix. Single `SELECT` only, no trailing semicolon.
 - **DuckDB File Connection (`target: "single"`, `dialect: "duckdb"`):** Use `table` or `connection.table`.
-- **Cross-DB Federation (`target: "federated"`, `dialect: "duckdb"`):** When `connections.length > 1` (or joining across Postgres/MySQL/Mongo/files), qualify every table as `connection.schema.table` (MySQL uses `conn.conn.table`; Mongo uses `conn.db.collection`; file connections use `conn.table`).
+- **Cross-DB Federation (`target: "federated"`, `dialect: "duckdb"`):** When `connections.length > 1` (or joining across Postgres/MySQL/Mongo/files), qualify every table as `connection.<schema_or_db>.table` (Postgres: `conn.public.table`; MySQL: `conn.<mysql_database>.table`; Mongo: `conn.<db>.<collection>`; file connections: `conn.table`).
 - **MongoDB Native (`target: "single"`, `dialect: "mongo"`):** Read-only shell syntax (`db.coll.aggregate([...])`, `find()`, `countDocuments()`, `distinct()`). After `$group`, always `$project` `_id` into named top-level fields (`{ $project: { _id: 0, status: "$_id", total: 1 } }`). No `$out`, `$merge`, `$where`, or `$function`.
 
 ---
@@ -256,6 +256,7 @@ Variable `name` must match `/^[a-zA-Z][a-zA-Z0-9_]*$/` (avoid reserved names `da
 - **Date ranges:** Always quote `'${datetime.from}'` and `'${datetime.to}'` in SQL (`created_at BETWEEN '${datetime.from}' AND '${datetime.to}'`), or `ISODate('${datetime.from}')` in MongoDB.
 - **Single-value variables (`text`, single `select`, `autocomplete`):** Substituted unquoted — wrap in single quotes yourself (`status = '${status}'`).
 - **Multi-select (`multi: true`):** Substituted as pre-quoted comma-separated list (`status IN (${status})`, or `{ status: { $in: [${status}] } }` in Mongo).
+  - `"values": ["$__all"]` is required whenever `"multi": true` and `"includeAll": true` so the dashboard opens with All selected (otherwise Zod defaults `values` to `[]`).
 - **Optional clauses `[[ ... ]]`:** Wrap any optional filter predicate in `[[ ... ]]` (e.g., `WHERE 1=1 [[AND status = '${status}']] [[AND customer_id = '${customer_id}']]`, or in MongoDB `[[ { $match: { status: '${status}' } }, ]]`). If the variable is empty or `"$__all"`, the entire `[[ ... ]]` block is stripped cleanly.
 
 ---

@@ -26,12 +26,14 @@ import { useSchemaMeta } from "@/components/browse/use-table-meta";
 import { ColumnsSelect } from "@/components/browse/columns-select";
 import { ChartTypeSelect } from "@/components/charts/chart-type-select";
 import { BlockRenderer } from "@/components/charts/block-renderer";
+import { VariableValueControl } from "@/components/charts/variable-controls";
 import { SqlCode, SqlEditor } from "@/components/ui/sql-editor";
 import {
   AGGREGATION_OPTIONS,
   TIME_GRAIN_OPTIONS,
   buildPanelBlockSpec,
   resolveTableQueryTarget,
+  type AggregationOp,
   type PanelViewChoice,
   type RowSectionDraft,
   type TableTarget,
@@ -141,6 +143,8 @@ export function PanelBuilderCard({
 }: PanelBuilderCardProps) {
   const [showSql, setShowSql] = useState(false);
   const [preview, setPreview] = useState<{ result?: QueryResult; error?: string; spec?: BlockSpec }>({});
+  const [previewVarPatches, setPreviewVarPatches] = useState<Record<string, Partial<DashboardVariable>>>({});
+  const [previewDatetimePatch, setPreviewDatetimePatch] = useState<Partial<DashboardVariable>>({});
   const [filterColToAdd, setFilterColToAdd] = useState<ColumnInfo | null>(null);
   const [filterKind, setFilterKind] = useState<"select" | "autocomplete" | "text">("select");
   const [filterMulti, setFilterMulti] = useState(false);
@@ -169,12 +173,24 @@ export function PanelBuilderCard({
   }, [hasSchema, schemas, draft.target.schema]);
 
   const compiledSpec = useMemo(() => (draft.target.connection && draft.target.table ? buildPanelBlockSpec(draft) : null), [draft]);
+  const effectivePreviewVars = useMemo(
+    () => variables.map((v) => ({ ...v, ...(previewVarPatches[v.name] ?? {}) }) as DashboardVariable),
+    [variables, previewVarPatches],
+  );
+  const effectivePreviewDatetime = useMemo(
+    () => ({ ...datetime, ...previewDatetimePatch }) as DashboardVariable,
+    [datetime, previewDatetimePatch],
+  );
 
   const runPreview = useAction(async (_arg: undefined, signal) => {
     if (!compiledSpec) return;
     setPreview({});
     try {
-      const sql = substituteVariables(compiledSpec.query.sql, [...variables, datetime], compiledSpec.query.dialect);
+      const sql = substituteVariables(
+        compiledSpec.query.sql,
+        [...effectivePreviewVars, effectivePreviewDatetime],
+        compiledSpec.query.dialect,
+      );
       const result = await request.post<QueryResult>("/api/query", { ...compiledSpec.query, sql, maxRows: draft.rowLimit }, { signal });
       setPreview({ result, spec: compiledSpec });
     } catch (e) {
@@ -338,22 +354,21 @@ export function PanelBuilderCard({
         <div className="space-y-2">
           <label className="label">Visualization type</label>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="w-56">
-              <ChartTypeSelect
-                value={isChart(draft.viewChoice) ? draft.viewChoice : "bar"}
-                onChange={(chartType) => setViewChoice(chartType)}
-              />
-            </div>
-            <span className="text-[11.5px]" style={{ color: "var(--muted-foreground-faint)" }}>
-              or operational view:
-            </span>
             <div className="flex flex-wrap gap-1.5">
+              <Chip active={isChart(draft.viewChoice)} onClick={() => !isChart(draft.viewChoice) && setViewChoice("bar")}>
+                Chart
+              </Chip>
               {NON_CHART_CHOICES.map((c) => (
                 <Chip key={c.value} active={draft.viewChoice === c.value} onClick={() => setViewChoice(c.value)}>
                   {c.label}
                 </Chip>
               ))}
             </div>
+            {isChart(draft.viewChoice) && (
+              <div className="w-56">
+                <ChartTypeSelect value={draft.viewChoice} onChange={(chartType) => setViewChoice(chartType)} />
+              </div>
+            )}
           </div>
         </div>
 
@@ -415,99 +430,224 @@ export function PanelBuilderCard({
                     <ColumnsSelect
                       items={columns.filter((c) => c.name !== draft.xColumn)}
                       value={(draft.seriesColumn ? colByName.get(draft.seriesColumn) : null) ?? null}
-                      onChange={(c) => onChange({ ...draft, seriesColumn: c?.name })}
+                      onChange={(c) =>
+                        onChange({
+                          ...draft,
+                          seriesColumn: c?.name,
+                          ...(c ? { secondaryAggregation: undefined, secondaryMeasureColumn: undefined } : {}),
+                        })
+                      }
                       placeholder="— none —"
                       clearable
                       className="w-full"
                     />
                   </div>
                 )}
-              </div>
-            ) : (
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                {draft.viewChoice === "kanban" && (
+                {chartMeta.needsXField && !chartMeta.singleValueField && !draft.seriesColumn && (
                   <>
                     <div>
-                      <label className="label">Group columns by</label>
-                      <ColumnsSelect
-                        items={columns}
-                        value={(draft.kanbanGroupBy ? colByName.get(draft.kanbanGroupBy) : null) ?? null}
-                        onChange={(c) => onChange({ ...draft, kanbanGroupBy: c?.name })}
-                        className="w-full"
-                      />
-                    </div>
-                    <div>
-                      <label className="label">Card title column</label>
-                      <ColumnsSelect
-                        items={columns}
-                        value={(draft.kanbanTitleField ? colByName.get(draft.kanbanTitleField) : null) ?? null}
-                        onChange={(c) => onChange({ ...draft, kanbanTitleField: c?.name })}
+                      <label className="label">2nd metric (optional)</label>
+                      <DataSelect
+                        items={AGGREGATION_OPTIONS}
+                        value={AGGREGATION_OPTIONS.find((a) => a.value === draft.secondaryAggregation) ?? null}
+                        onChange={(a) =>
+                          onChange({
+                            ...draft,
+                            secondaryAggregation: a?.value as AggregationOp | undefined,
+                            ...(a?.value === "count_all" || !a ? { secondaryMeasureColumn: undefined } : {}),
+                          })
+                        }
                         clearable
+                        placeholder="— none —"
                         className="w-full"
                       />
                     </div>
+                    {draft.secondaryAggregation && draft.secondaryAggregation !== "count_all" && (
+                      <div>
+                        <label className="label">2nd metric column</label>
+                        <ColumnsSelect
+                          items={columns}
+                          value={(draft.secondaryMeasureColumn ? colByName.get(draft.secondaryMeasureColumn) : null) ?? null}
+                          onChange={(c) => onChange({ ...draft, secondaryMeasureColumn: c?.name })}
+                          placeholder="Select column…"
+                          className="w-full"
+                        />
+                      </div>
+                    )}
                   </>
                 )}
-                {draft.viewChoice === "gallery" && (
-                  <>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  {draft.viewChoice === "kanban" && (
+                    <>
+                      <div>
+                        <label className="label">Group columns by</label>
+                        <ColumnsSelect
+                          items={columns}
+                          value={(draft.kanbanGroupBy ? colByName.get(draft.kanbanGroupBy) : null) ?? null}
+                          onChange={(c) => onChange({ ...draft, kanbanGroupBy: c?.name })}
+                          className="w-full"
+                        />
+                      </div>
+                      <div>
+                        <label className="label">Card title column</label>
+                        <ColumnsSelect
+                          items={columns}
+                          value={(draft.kanbanTitleField ? colByName.get(draft.kanbanTitleField) : null) ?? null}
+                          onChange={(c) => onChange({ ...draft, kanbanTitleField: c?.name })}
+                          clearable
+                          className="w-full"
+                        />
+                      </div>
+                      <div>
+                        <label className="label">Row key column</label>
+                        <ColumnsSelect
+                          items={columns}
+                          value={(draft.kanbanKeyField ? colByName.get(draft.kanbanKeyField) : null) ?? null}
+                          onChange={(c) => onChange({ ...draft, kanbanKeyField: c?.name })}
+                          clearable
+                          className="w-full"
+                        />
+                      </div>
+                    </>
+                  )}
+                  {draft.viewChoice === "gallery" && (
+                    <>
+                      <div>
+                        <label className="label">Card title column</label>
+                        <ColumnsSelect
+                          items={columns}
+                          value={(draft.galleryTitleField ? colByName.get(draft.galleryTitleField) : null) ?? null}
+                          onChange={(c) => onChange({ ...draft, galleryTitleField: c?.name })}
+                          clearable
+                          className="w-full"
+                        />
+                      </div>
+                      <div>
+                        <label className="label">Image URL column</label>
+                        <ColumnsSelect
+                          items={columns}
+                          value={(draft.galleryImageField ? colByName.get(draft.galleryImageField) : null) ?? null}
+                          onChange={(c) => onChange({ ...draft, galleryImageField: c?.name })}
+                          placeholder="— none —"
+                          clearable
+                          className="w-full"
+                        />
+                      </div>
+                    </>
+                  )}
+                  {draft.viewChoice === "record" && (
+                    <>
+                      <div>
+                        <label className="label">Title column</label>
+                        <ColumnsSelect
+                          items={columns}
+                          value={(draft.recordTitleField ? colByName.get(draft.recordTitleField) : null) ?? null}
+                          onChange={(c) => onChange({ ...draft, recordTitleField: c?.name })}
+                          clearable
+                          className="w-full"
+                        />
+                      </div>
+                      <div>
+                        <label className="label">Subtitle column</label>
+                        <ColumnsSelect
+                          items={columns}
+                          value={(draft.recordSubtitleField ? colByName.get(draft.recordSubtitleField) : null) ?? null}
+                          onChange={(c) => onChange({ ...draft, recordSubtitleField: c?.name })}
+                          clearable
+                          className="w-full"
+                        />
+                      </div>
+                      <div>
+                        <label className="label">Image URL column</label>
+                        <ColumnsSelect
+                          items={columns}
+                          value={(draft.recordImageField ? colByName.get(draft.recordImageField) : null) ?? null}
+                          onChange={(c) => onChange({ ...draft, recordImageField: c?.name })}
+                          placeholder="— none —"
+                          clearable
+                          className="w-full"
+                        />
+                      </div>
+                    </>
+                  )}
+                  {draft.viewChoice !== "record" && (
                     <div>
-                      <label className="label">Card title column</label>
+                      <label className="label">Drill-down key column (linkTo)</label>
                       <ColumnsSelect
                         items={columns}
-                        value={(draft.galleryTitleField ? colByName.get(draft.galleryTitleField) : null) ?? null}
-                        onChange={(c) => onChange({ ...draft, galleryTitleField: c?.name })}
-                        clearable
-                        className="w-full"
-                      />
-                    </div>
-                    <div>
-                      <label className="label">Image URL column</label>
-                      <ColumnsSelect
-                        items={columns}
-                        value={(draft.galleryImageField ? colByName.get(draft.galleryImageField) : null) ?? null}
-                        onChange={(c) => onChange({ ...draft, galleryImageField: c?.name })}
+                        value={(draft.linkToKeyColumn ? colByName.get(draft.linkToKeyColumn) : null) ?? null}
+                        onChange={(c) => onChange({ ...draft, linkToKeyColumn: c?.name })}
                         placeholder="— none —"
                         clearable
                         className="w-full"
                       />
                     </div>
-                  </>
-                )}
-                {draft.viewChoice === "record" && (
-                  <>
-                    <div>
-                      <label className="label">Title column</label>
-                      <ColumnsSelect
-                        items={columns}
-                        value={(draft.recordTitleField ? colByName.get(draft.recordTitleField) : null) ?? null}
-                        onChange={(c) => onChange({ ...draft, recordTitleField: c?.name })}
-                        clearable
-                        className="w-full"
-                      />
-                    </div>
-                    <div>
-                      <label className="label">Subtitle column</label>
-                      <ColumnsSelect
-                        items={columns}
-                        value={(draft.recordSubtitleField ? colByName.get(draft.recordSubtitleField) : null) ?? null}
-                        onChange={(c) => onChange({ ...draft, recordSubtitleField: c?.name })}
-                        clearable
-                        className="w-full"
-                      />
-                    </div>
-                  </>
-                )}
-                {draft.viewChoice !== "record" && (
+                  )}
+                </div>
+
+                {draft.viewChoice === "table" && (
                   <div>
-                    <label className="label">Drill-down key column (linkTo)</label>
-                    <ColumnsSelect
-                      items={columns}
-                      value={(draft.linkToKeyColumn ? colByName.get(draft.linkToKeyColumn) : null) ?? null}
-                      onChange={(c) => onChange({ ...draft, linkToKeyColumn: c?.name })}
-                      placeholder="— none —"
-                      clearable
-                      className="w-full"
-                    />
+                    <label className="label">Columns to display (leave empty for all)</label>
+                    <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto scrollbar-thin p-0.5">
+                      {columns.map((c) => {
+                        const active = !!draft.tableColumns?.includes(c.name);
+                        return (
+                          <Badge
+                            key={c.name}
+                            variant={active ? "default" : "outline"}
+                            className={active ? undefined : "bg-muted"}
+                            render={
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const curr = draft.tableColumns ?? [];
+                                  const next = active ? curr.filter((x) => x !== c.name) : [...curr, c.name];
+                                  onChange({ ...draft, tableColumns: next.length > 0 ? next : undefined });
+                                }}
+                              />
+                            }
+                          >
+                            {c.name}
+                          </Badge>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {draft.viewChoice === "gallery" && (
+                  <div>
+                    <label className="label">Fields shown on each card</label>
+                    <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto scrollbar-thin p-0.5">
+                      {columns.map((c) => {
+                        const active = draft.galleryFields.includes(c.name);
+                        return (
+                          <Badge
+                            key={c.name}
+                            variant={active ? "default" : "outline"}
+                            className={active ? undefined : "bg-muted"}
+                            render={
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onChange({
+                                    ...draft,
+                                    galleryFields: active
+                                      ? draft.galleryFields.filter((x) => x !== c.name)
+                                      : [...draft.galleryFields, c.name],
+                                  })
+                                }
+                              />
+                            }
+                          >
+                            {c.name}
+                          </Badge>
+                        );
+                      })}
+                    </div>
                   </div>
                 )}
               </div>
@@ -568,8 +708,8 @@ export function PanelBuilderCard({
               </div>
             )}
 
-            {/* Date filter, layout, and row limit */}
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5 pt-2 border-t border-border">
+            {/* Date filter, layout, row limit, and cache */}
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6 pt-2 border-t border-border">
               <div>
                 <label className="label">Date range filter column</label>
                 <ColumnsSelect
@@ -607,6 +747,22 @@ export function PanelBuilderCard({
                   max={500}
                   value={draft.rowLimit}
                   onChange={(e) => onChange({ ...draft, rowLimit: Math.max(1, Number(e.target.value) || 50) })}
+                />
+              </div>
+              <div>
+                <label className="label">Server cache (s)</label>
+                <Input
+                  type="number"
+                  min={0}
+                  max={3600}
+                  value={draft.cacheSeconds ?? ""}
+                  placeholder="off"
+                  onChange={(e) =>
+                    onChange({
+                      ...draft,
+                      cacheSeconds: e.target.value === "" ? undefined : Math.min(3600, Math.max(0, Number(e.target.value) || 0)),
+                    })
+                  }
                 />
               </div>
               {rows.length > 0 && (
@@ -690,6 +846,32 @@ export function PanelBuilderCard({
                 </Button>
               </div>
             </div>
+          </div>
+        )}
+
+        {/* Test filter values bar for live preview */}
+        {compiledSpec && (draft.dateFilterColumn || draft.filterBindings.length > 0) && (
+          <div className="flex flex-wrap items-center gap-3 px-3 py-2 rounded-lg border border-border text-[12px]">
+            <span className="font-medium" style={{ color: "var(--muted-foreground)" }}>
+              Preview filter values:
+            </span>
+            {draft.dateFilterColumn && (
+              <div className="flex items-center gap-1.5">
+                <span style={{ color: "var(--muted-foreground-faint)" }}>Date</span>
+                <VariableValueControl variable={effectivePreviewDatetime} onChange={setPreviewDatetimePatch} />
+              </div>
+            )}
+            {effectivePreviewVars
+              .filter((v) => draft.filterBindings.some((b) => b.variableName === v.name))
+              .map((v) => (
+                <div key={v.name} className="flex items-center gap-1.5">
+                  <span style={{ color: "var(--muted-foreground-faint)" }}>{v.label || v.name}</span>
+                  <VariableValueControl
+                    variable={v}
+                    onChange={(patch) => setPreviewVarPatches((prev) => ({ ...prev, [v.name]: { ...(prev[v.name] ?? {}), ...patch } }))}
+                  />
+                </div>
+              ))}
           </div>
         )}
 

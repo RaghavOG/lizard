@@ -40,6 +40,8 @@ export interface VisualPanelDraft {
   viewChoice: PanelViewChoice;
   aggregation: AggregationOp;
   measureColumn?: string | undefined;
+  secondaryAggregation?: AggregationOp | undefined;
+  secondaryMeasureColumn?: string | undefined;
   xColumn?: string | undefined;
   timeGrain: TimeGrain;
   seriesColumn?: string | undefined;
@@ -202,9 +204,10 @@ function buildChartSql(
   tableRef: string,
   whereClause: string,
   dialect: SqlDialect,
-): { sql: string; xAlias: string | undefined; yAlias: string; seriesAlias: string | undefined } {
+): { sql: string; xAlias: string | undefined; yAliases: string[]; seriesAlias: string | undefined } {
   const { expr: yExpr, alias: yAlias } = aggregateExpr(draft.aggregation, draft.measureColumn, dialect);
-  const ySelect = `${yExpr} AS ${quoteIdent(yAlias, dialect)}`;
+  const ySelects = [`${yExpr} AS ${quoteIdent(yAlias, dialect)}`];
+  const yAliases = [yAlias];
   const limit = Math.max(1, Math.min(500, draft.rowLimit || 50));
 
   if (draft.viewChoice === "stat" || draft.viewChoice === "gauge") {
@@ -216,23 +219,23 @@ function buildChartSql(
       );
       const xAlias = "period";
       const sql = [
-        `SELECT ${bucket} AS ${quoteIdent(xAlias, dialect)}, ${ySelect}`,
+        `SELECT ${bucket} AS ${quoteIdent(xAlias, dialect)}, ${ySelects[0]}`,
         `FROM ${tableRef}`,
         whereClause,
         `GROUP BY 1 ORDER BY 1 ASC LIMIT ${limit}`,
       ]
         .filter(Boolean)
         .join(" ");
-      return { sql, xAlias: undefined, yAlias, seriesAlias: undefined };
+      return { sql, xAlias: undefined, yAliases, seriesAlias: undefined };
     }
-    const sql = [`SELECT ${ySelect}`, `FROM ${tableRef}`, whereClause].filter(Boolean).join(" ");
-    return { sql, xAlias: undefined, yAlias, seriesAlias: undefined };
+    const sql = [`SELECT ${ySelects[0]}`, `FROM ${tableRef}`, whereClause].filter(Boolean).join(" ");
+    return { sql, xAlias: undefined, yAliases, seriesAlias: undefined };
   }
 
   const xCol = draft.xColumn;
   if (!xCol) {
-    const sql = [`SELECT ${ySelect}`, `FROM ${tableRef}`, whereClause].filter(Boolean).join(" ");
-    return { sql, xAlias: undefined, yAlias, seriesAlias: undefined };
+    const sql = [`SELECT ${ySelects[0]}`, `FROM ${tableRef}`, whereClause].filter(Boolean).join(" ");
+    return { sql, xAlias: undefined, yAliases, seriesAlias: undefined };
   }
 
   const xAlias = xCol;
@@ -245,8 +248,13 @@ function buildChartSql(
     seriesAlias = draft.seriesColumn;
     selectParts.push(quoteIdent(seriesAlias, dialect));
     groupPositions.push("2");
+  } else if (draft.secondaryAggregation && isChartChoice(draft.viewChoice) && !CHART_TYPES[draft.viewChoice].singleValueField) {
+    const sec = aggregateExpr(draft.secondaryAggregation, draft.secondaryMeasureColumn, dialect);
+    const secAlias = sec.alias === yAlias ? `${sec.alias}_2` : sec.alias;
+    ySelects.push(`${sec.expr} AS ${quoteIdent(secAlias, dialect)}`);
+    yAliases.push(secAlias);
   }
-  selectParts.push(ySelect);
+  selectParts.push(...ySelects);
 
   const isTemporalBucket = draft.timeGrain !== "raw";
   const orderBy = isTemporalBucket ? "ORDER BY 1 ASC" : `ORDER BY ${quoteIdent(yAlias, dialect)} DESC`;
@@ -262,10 +270,10 @@ function buildChartSql(
     .filter(Boolean)
     .join(" ");
 
-  return { sql, xAlias, yAlias, seriesAlias };
+  return { sql, xAlias, yAliases, seriesAlias };
 }
 
-function buildView(draft: VisualPanelDraft, xAlias: string | undefined, yAlias: string, seriesAlias: string | undefined): BlockView {
+function buildView(draft: VisualPanelDraft, xAlias: string | undefined, yAliases: string[], seriesAlias: string | undefined): BlockView {
   if (isChartChoice(draft.viewChoice)) {
     const meta = CHART_TYPES[draft.viewChoice];
     const supportsThresholds = draft.viewChoice === "stat" || draft.viewChoice === "gauge";
@@ -275,7 +283,7 @@ function buildView(draft: VisualPanelDraft, xAlias: string | undefined, yAlias: 
       kind: "chart",
       chartType: draft.viewChoice,
       ...(meta.needsXField && xAlias ? { xField: xAlias } : {}),
-      yFields: [yAlias],
+      yFields: meta.singleValueField ? yAliases.slice(0, 1) : yAliases,
       ...(seriesAlias ? { seriesField: seriesAlias } : {}),
       ...(hasThreshold ? { thresholds: draft.thresholds } : {}),
     };
@@ -315,14 +323,14 @@ export function buildPanelBlockSpec(draft: VisualPanelDraft): BlockSpec {
 
   let sql: string;
   let xAlias: string | undefined;
-  let yAlias = "value";
+  let yAliases = ["value"];
   let seriesAlias: string | undefined;
 
   if (isChartChoice(draft.viewChoice)) {
     const built = buildChartSql(draft, tableRef, whereClause, dialect);
     sql = built.sql;
     xAlias = built.xAlias;
-    yAlias = built.yAlias;
+    yAliases = built.yAliases;
     seriesAlias = built.seriesAlias;
   } else {
     sql = buildOperationalSql(draft, tableRef, whereClause, dialect);
@@ -335,7 +343,7 @@ export function buildPanelBlockSpec(draft: VisualPanelDraft): BlockSpec {
     dialect,
   };
 
-  const view = buildView(draft, xAlias, yAlias, seriesAlias);
+  const view = buildView(draft, xAlias, yAliases, seriesAlias);
   const canLink = !isChartChoice(draft.viewChoice) && draft.viewChoice !== "record" && !!draft.linkToKeyColumn;
 
   return {
