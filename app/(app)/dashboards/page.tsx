@@ -10,7 +10,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
-import { ChevronDown, Lock, Plus, Search, Sparkles, Upload, Users, X } from "lucide-react";
+import { ChevronDown, LayoutGrid, Lock, Plus, Search, Sparkles, Upload, Users, Wand2, X } from "lucide-react";
 import { DashboardPinButton } from "@/components/charts/dashboard-pin-button";
 import { Button } from "@/components/button";
 import { Button as UiButton } from "@/components/ui/button";
@@ -97,29 +97,38 @@ export default function DashboardsPage() {
           </InputGroupAddon>
           <InputGroupInput placeholder="Search dashboards…" value={search} onChange={(e) => handleSearchChange(e.target.value)} />
         </InputGroup>
-        {canEdit && (
-          <ButtonGroup className="ml-auto">
-            <Button size="sm" onClick={() => setCreating(true)}>
-              <Plus className="size-3.5" />
-              New dashboard
-            </Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger render={<UiButton size="icon-sm" aria-label="More ways to add" title="More ways to add" />}>
-                <ChevronDown className="size-3.5" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
-                {config.features.ai && (
-                  <DropdownMenuItem render={<Link href="/dashboards/generate" />}>
-                    <Sparkles className="size-3.5" /> Generate with AI
+        <div className="flex items-center gap-2 ml-auto">
+          <UiButton variant="secondary" size="sm" nativeButton={false} render={<Link href="/dashboards/samples" />}>
+            <LayoutGrid className="size-3.5" />
+            Samples
+          </UiButton>
+          {canEdit && (
+            <ButtonGroup>
+              <Button size="sm" onClick={() => setCreating(true)}>
+                <Plus className="size-3.5" />
+                New dashboard
+              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger render={<UiButton size="icon-sm" aria-label="More ways to add" title="More ways to add" />}>
+                  <ChevronDown className="size-3.5" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-48">
+                  <DropdownMenuItem render={<Link href="/dashboards/build" />}>
+                    <Wand2 className="size-3.5" /> Custom builder
                   </DropdownMenuItem>
-                )}
-                <DropdownMenuItem render={<Link href="/dashboards/import" />}>
-                  <Upload className="size-3.5" /> Import dashboard
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </ButtonGroup>
-        )}
+                  {config.features.ai && (
+                    <DropdownMenuItem render={<Link href="/dashboards/generate" />}>
+                      <Sparkles className="size-3.5" /> Generate with AI
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuItem render={<Link href="/dashboards/import" />}>
+                    <Upload className="size-3.5" /> Import dashboard
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </ButtonGroup>
+          )}
+        </div>
       </div>
 
       <TagsFilter tags={allTags ?? []} value={tagFilter} onChange={(next) => setParams({ tags: next, page: null })} />
