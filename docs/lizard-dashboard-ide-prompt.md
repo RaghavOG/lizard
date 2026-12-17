@@ -14,20 +14,25 @@ Inspect this repository to discover:
 3. **Domain KPIs & Operational Workflows**: Identify the highest-value metrics, time-series trends, category breakdowns, operational queues (status columns suitable for Kanban), visual entities (avatars/product images for Gallery), and detail tables with primary keys for drill-down links.
 
 ### Step 2: Design a Comprehensive Dashboard Using Lizard's Capabilities
-Choose the most insightful mix of panels for this domain:
-- **KPI / Single-Value Cards**:
-  - `stat` (no `xField`, exactly 1 `yFields` entry): Displays the **last row's** value as a big KPI number. If the query returns multiple chronological rows (`ORDER BY time ASC`), Lizard automatically renders a **% delta badge** (first vs last row) and an **inline area sparkline**. Supports `thresholds: { warn, crit, highIsBad }` (set `highIsBad: true` for error rates, latency, open tickets, etc. so increases show red).
-  - `gauge` (no `xField`, exactly 1 `yFields` entry): Radial progress arc displaying `rows[0]` with green/amber/red bands from `thresholds`.
-- **Time-Series & Axis Charts** (require `xField`, support 1–6 `yFields` OR 1 `yFields` + `seriesField` split; temporal X axes auto-sort and support drag-to-brush time filtering):
-  - `line`, `area`, `area-stacked`, `bar`, `bar-stacked`, `bar-horizontal`, `scatter`
+Choose the **best visualization for each use case** from the schema's data shapes (do not repeat the same breakdown in two charts):
+- **KPI / Single-Value Cards (Row 0 — `w: 3–4, h: 4`)**:
+  - `stat` (no `xField`, exactly 1 `yFields` entry): Displays the **last row's** (`rows.at(-1)`) value as a big KPI number. **Always use `ORDER BY date ASC`** when returning a daily/weekly series so `rows.at(-1)` is today/latest and Lizard auto-renders an accurate **% delta badge** (first vs last) and **inline sparkline**. Alias with a clear unit name (e.g. `revenue_usd`, `open_tickets`). Supports `thresholds: { warn, crit, highIsBad }` (set `highIsBad: true` for error rates, latency, open tickets, etc. so increases show red).
+  - `gauge` (no `xField`, exactly 1 `yFields` entry): Best for bounded 0–100% metrics (SLA %, completion %, quota utilization); displays `rows[0]` with green/amber/red bands from `thresholds`.
+- **Time-Series & Axis Charts (Middle rows — `w: 6–8, h: 7–8`; require `xField`)**:
+  - `line`: Multi-metric or multi-series comparisons over time (use ISO dates like `date_trunc('day', ...)::date` or `DATE(...)` on `xField` so drag-to-brush time filtering activates).
+  - `area`: Single volume trend over time.
+  - `area-stacked`: Cumulative part-to-whole trend over time (`1 yFields + seriesField`, `<=6` series).
+  - `bar` / `bar-stacked`: Categorical comparison (`<=8` short labels; name variable `name === xField` for click cross-filtering).
+  - `bar-horizontal`: Best for ranked Top-N lists or long labels (`>8` categories or product/user names).
+  - `scatter`: Correlation or dispersion across points.
 - **Part-to-Whole & 2D Matrix**:
-  - `pie`, `donut` (1 `yFields`, <=8 categories; clickable for cross-filtering)
-  - `heatmap` (`xField` x `seriesField` [Y-axis category] x 1 `yFields` [intensity])
-- **Operational Data Blocks**:
-  - `table` (`columns?: string[]` optional; shows up to 50 rows with row JSON inspection)
-  - `kanban` (`groupBy`, optional `titleField`, `keyField` — great for statuses/workflows with <=12 distinct values)
-  - `gallery` (`titleField`, optional `imageField`, `fields: string[]` — great for users/products/items with images)
-  - `record` (`titleField`, `subtitleField`, `imageField` — renders `rows[0]` as a 2-column detail card with boolean pills, JSON blocks, and clickable URLs)
+  - `pie`, `donut` (`w: 4–6, h: 7–8`, 1 `yFields`, strictly `<=8` categories; switch to `bar-horizontal` if `>8`; clickable for cross-filtering when `var.name === xField`).
+  - `heatmap` (`xField` x `seriesField` [Y-axis category] x 1 `yFields` [intensity]) — best for day-of-week x hour load, cohort x week, or status x priority matrices.
+- **Operational Data Blocks (Bottom rows — `w: 6–12, h: 8–10`)**:
+  - `table` (`columns?: string[]` optional; `LIMIT 50`; great for detailed recent logs/orders with `linkTo` drill-downs).
+  - `kanban` (`groupBy`, optional `titleField`, `keyField` — best when a table has a low-cardinality status/stage column with `<=12` distinct values).
+  - `gallery` (`titleField`, optional `imageField`, `fields: string[]` — best when a table has image/avatar/photo URLs).
+  - `record` (`titleField`, `subtitleField`, `imageField`, `LIMIT 1` — best for spotlighting a single latest incident/VIP record with boolean pills, JSON blocks, and clickable URLs).
 - **Interactivity & Filters**:
   - Global date range (`showDatetime: true`, `datetimeDefault: { "from": "now-30d", "to": "now" }`) referenced in SQL as `'${datetime.from}'` / `'${datetime.to}'` (or `ISODate('${datetime.from}')` in MongoDB).
   - Dashboard `variables` (`text`, `select` with `static` or `query` source + optional `multi: true` & `includeAll: true`, `autocomplete` with `${q}`, `daterange`) referenced via `${var_name}`.

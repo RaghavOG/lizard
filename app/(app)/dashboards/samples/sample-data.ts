@@ -1,4 +1,4 @@
-﻿import type { BlockSpec, QueryResult } from "@/lib/types";
+import type { BlockSpec, QueryResult } from "@/lib/types";
 
 export const IDE_DASHBOARD_PROMPT = `Analyze this codebase and design a complete, production-ready Lizard dashboard export file (\`lizard-dashboard.json\`) that I can import directly into Lizard (\`/dashboards/import\`).
 
@@ -9,20 +9,25 @@ Inspect this repository to discover:
 3. **Domain KPIs & Operational Workflows**: Identify the highest-value metrics, time-series trends, category breakdowns, operational queues (status columns suitable for Kanban), visual entities (avatars/product images for Gallery), and detail tables with primary keys for drill-down links.
 
 ### Step 2: Design a Comprehensive Dashboard Using Lizard's Capabilities
-Choose the most insightful mix of panels for this domain:
-- **KPI / Single-Value Cards**:
-  - \`stat\` (no \`xField\`, exactly 1 \`yFields\` entry): Displays the **last row's** value as a big KPI number. If the query returns multiple chronological rows (\`ORDER BY time ASC\`), Lizard automatically renders a **% delta badge** (first vs last row) and an **inline area sparkline**. Supports \`thresholds: { warn, crit, highIsBad }\` (set \`highIsBad: true\` for error rates, latency, open tickets, etc. so increases show red).
-  - \`gauge\` (no \`xField\`, exactly 1 \`yFields\` entry): Radial progress arc displaying \`rows[0]\` with green/amber/red bands from \`thresholds\`.
-- **Time-Series & Axis Charts** (require \`xField\`, support 1â€“6 \`yFields\` OR 1 \`yFields\` + \`seriesField\` split; temporal X axes auto-sort and support drag-to-brush time filtering):
-  - \`line\`, \`area\`, \`area-stacked\`, \`bar\`, \`bar-stacked\`, \`bar-horizontal\`, \`scatter\`
+Choose the **best visualization for each use case** from the schema's data shapes (do not repeat the same breakdown in two charts):
+- **KPI / Single-Value Cards (Row 0 — \`w: 3–4, h: 4\`)**:
+  - \`stat\` (no \`xField\`, exactly 1 \`yFields\` entry): Displays the **last row's** (\`rows.at(-1)\`) value as a big KPI number. **Always use \`ORDER BY date ASC\`** when returning a daily/weekly series so \`rows.at(-1)\` is today/latest and Lizard auto-renders an accurate **% delta badge** (first vs last) and **inline sparkline**. Alias with a clear unit name (e.g. \`revenue_usd\`, \`open_tickets\`). Supports \`thresholds: { warn, crit, highIsBad }\` (set \`highIsBad: true\` for error rates, latency, open tickets, etc. so increases show red).
+  - \`gauge\` (no \`xField\`, exactly 1 \`yFields\` entry): Best for bounded 0–100% metrics (SLA %, completion %, quota utilization); displays \`rows[0]\` with green/amber/red bands from \`thresholds\`.
+- **Time-Series & Axis Charts (Middle rows — \`w: 6–8, h: 7–8\`; require \`xField\`)**:
+  - \`line\`: Multi-metric or multi-series comparisons over time (use ISO dates like \`date_trunc('day', ...)::date\` or \`DATE(...)\` on \`xField\` so drag-to-brush time filtering activates).
+  - \`area\`: Single volume trend over time.
+  - \`area-stacked\`: Cumulative part-to-whole trend over time (\`1 yFields + seriesField\`, \`<=6\` series).
+  - \`bar\` / \`bar-stacked\`: Categorical comparison (\`<=8\` short labels; name variable \`name === xField\` for click cross-filtering).
+  - \`bar-horizontal\`: Best for ranked Top-N lists or long labels (\`>8\` categories or product/user names).
+  - \`scatter\`: Correlation or dispersion across points.
 - **Part-to-Whole & 2D Matrix**:
-  - \`pie\`, \`donut\` (1 \`yFields\`, <=8 categories; clickable for cross-filtering)
-  - \`heatmap\` (\`xField\` x \`seriesField\` [Y-axis category] x 1 \`yFields\` [intensity])
-- **Operational Data Blocks**:
-  - \`table\` (\`columns?: string[]\` optional; shows up to 50 rows with row JSON inspection)
-  - \`kanban\` (\`groupBy\`, optional \`titleField\`, \`keyField\` â€” great for statuses/workflows with <=12 distinct values)
-  - \`gallery\` (\`titleField\`, optional \`imageField\`, \`fields: string[]\` â€” great for users/products/items with images)
-  - \`record\` (\`titleField\`, \`subtitleField\`, \`imageField\` â€” renders \`rows[0]\` as a 2-column detail card with boolean pills, JSON blocks, and clickable URLs)
+  - \`pie\`, \`donut\` (\`w: 4–6, h: 7–8\`, 1 \`yFields\`, strictly \`<=8\` categories; switch to \`bar-horizontal\` if \`>8\`; clickable for cross-filtering when \`var.name === xField\`).
+  - \`heatmap\` (\`xField\` × \`seriesField\` [Y-axis category] × 1 \`yFields\` [intensity]) — best for day-of-week × hour load, cohort × week, or status × priority matrices.
+- **Operational Data Blocks (Bottom rows — \`w: 6–12, h: 8–10\`)**:
+  - \`table\` (\`columns?: string[]\` optional; \`LIMIT 50\`; great for detailed recent logs/orders with \`linkTo\` drill-downs).
+  - \`kanban\` (\`groupBy\`, optional \`titleField\`, \`keyField\` — best when a table has a low-cardinality status/stage column with \`<=12\` distinct values).
+  - \`gallery\` (\`titleField\`, optional \`imageField\`, \`fields: string[]\` — best when a table has image/avatar/photo URLs).
+  - \`record\` (\`titleField\`, \`subtitleField\`, \`imageField\`, \`LIMIT 1\` — best for spotlighting a single latest incident/VIP record with boolean pills, JSON blocks, and clickable URLs).
 - **Interactivity & Filters**:
   - Global date range (\`showDatetime: true\`, \`datetimeDefault: { "from": "now-30d", "to": "now" }\`) referenced in SQL as \`'\${datetime.from}'\` / \`'\${datetime.to}'\` (or \`ISODate('\${datetime.from}')\` in MongoDB).
   - Dashboard \`variables\` (\`text\`, \`select\` with \`static\` or \`query\` source + optional \`multi: true\` & \`includeAll: true\`, \`autocomplete\` with \`\${q}\`, \`daterange\`) referenced via \`\${var_name}\`.
@@ -42,7 +47,7 @@ Write a valid JSON file named \`lizard-dashboard.json\` in the repo root matchin
   - \`variables\`: array of \`{ name, label, type, ... }\` (\`name\` must match \`/^[a-zA-Z][a-zA-Z0-9_]*$/\`; never name a variable \`datetime\` or \`q\`)
   - \`rows\`: optional array of \`{ title, y, collapsed }\` (each row occupies height \`1\` at \`y\`)
   - \`panels\`: array of \`{ x, y, w, h, row?, spec }\`:
-    - 12-column grid: \`x\` in \`0..11\`, \`w\` in \`1..12\` (\`x + w <= 12\`), \`h >= 3\` (\`stat\`/\`gauge\`: \`w: 3â€“4, h: 3â€“4\`; charts: \`w: 6, h: 7â€“8\`; \`table\`/\`kanban\`/\`gallery\`: \`w: 6â€“12, h: 8â€“10\`).
+    - 12-column grid: \`x\` in \`0..11\`, \`w\` in \`1..12\` (\`x + w <= 12\`), \`h >= 3\` (\`stat\`/\`gauge\`: \`w: 3–4, h: 3–4\`; charts: \`w: 6, h: 7–8\`; \`table\`/\`kanban\`/\`gallery\`: \`w: 6–12, h: 8–10\`).
     - If \`rows\` is used, panels under \`rows[i]\` must have \`"row": i\` and \`y > rows[i].y\` (and \`< rows[i+1].y\`).
     - \`spec\`: \`{ title, query: { target: "single" | "federated", connections: [...], sql, dialect: "postgres" | "mysql" | "duckdb" | "mongo" }, view, linkTo?, cacheSeconds? }\` (\`cacheSeconds\` in \`0..3600\`).
 - Query rules:
@@ -76,18 +81,18 @@ Use this skill whenever you need to design, generate, validate, or import dashbo
 
 ## Ways to Create a Dashboard in Lizard
 
-1. **JSON Import UI (\`/dashboards/import\`)** â€” Paste \`DashboardExport\` v1 JSON or drop a \`.json\` file. Creates a new dashboard via \`POST /api/dashboards/import\`.
-2. **Replace Existing Dashboard JSON (\`/dashboards/[id]/settings?tab=json\`)** â€” Edit, paste, or upload \`DashboardExport\` v1 JSON to overwrite settings, variables, rows, and all panels of an existing dashboard.
-3. **Manual Builder (\`/dashboards\` -> New dashboard -> Edit mode)** â€” Add panels via **Describe it** (AI panel builder via \`POST /api/ai/chart\`) or **Write a query** (\`QueryComposer\` supporting SQL, MongoDB shell, and DuckDB federation).
-4. **Full AI Dashboard Generation (\`/dashboards/generate\`)** â€” Two-stage pipeline (\`POST /api/ai/dashboard/outline\` -> parallel \`POST /api/ai/dashboard/panel\` -> \`packPanels\` -> \`POST /api/dashboards/import\`).
-5. **Duplicate (\`/dashboards/[id]\` -> Edit mode -> Duplicate)** â€” Calls \`POST /api/dashboards/[id]/duplicate\`.
-6. **From Version History (\`/dashboards/[id]/settings?tab=history\`)** â€” Restore any of the last 100 snapshots or click **New dashboard** to clone a snapshot.
-7. **Copy & Paste Panels** â€” Copy a single panel (\`PanelWithSpec\` JSON) via the panel menu (**Copy panel**) and paste with \`Ctrl/Cmd+V\` or **Paste panel** in edit mode on any dashboard.
+1. **JSON Import UI (\`/dashboards/import\`)** — Paste \`DashboardExport\` v1 JSON or drop a \`.json\` file. Creates a new dashboard via \`POST /api/dashboards/import\`.
+2. **Replace Existing Dashboard JSON (\`/dashboards/[id]/settings?tab=json\`)** — Edit, paste, or upload \`DashboardExport\` v1 JSON to overwrite settings, variables, rows, and all panels of an existing dashboard.
+3. **Manual Builder (\`/dashboards\` -> New dashboard -> Edit mode)** — Add panels via **Describe it** (AI panel builder via \`POST /api/ai/chart\`) or **Write a query** (\`QueryComposer\` supporting SQL, MongoDB shell, and DuckDB federation).
+4. **Full AI Dashboard Generation (\`/dashboards/generate\`)** — Two-stage pipeline (\`POST /api/ai/dashboard/outline\` -> parallel \`POST /api/ai/dashboard/panel\` -> \`packPanels\` -> \`POST /api/dashboards/import\`).
+5. **Duplicate (\`/dashboards/[id]\` -> Edit mode -> Duplicate)** — Calls \`POST /api/dashboards/[id]/duplicate\`.
+6. **From Version History (\`/dashboards/[id]/settings?tab=history\`)** — Restore any of the last 100 snapshots or click **New dashboard** to clone a snapshot.
+7. **Copy & Paste Panels** — Copy a single panel (\`PanelWithSpec\` JSON) via the panel menu (**Copy panel**) and paste with \`Ctrl/Cmd+V\` or **Paste panel** in edit mode on any dashboard.
 8. **API Endpoints**:
-   - \`POST /api/dashboards\` â€” create empty dashboard
-   - \`POST /api/dashboards/import\` â€” import full \`DashboardExport\` v1 payload
-   - \`POST /api/dashboards/[id]/panels\` â€” add single panel (\`{ id: uuid, spec, pos }\`)
-   - \`POST /api/dashboards/from-query\` â€” create single-panel dashboard (\`{ name, spec, shared?, tags?, teamIds? }\`)
+   - \`POST /api/dashboards\` — create empty dashboard
+   - \`POST /api/dashboards/import\` — import full \`DashboardExport\` v1 payload
+   - \`POST /api/dashboards/[id]/panels\` — add single panel (\`{ id: uuid, spec, pos }\`)
+   - \`POST /api/dashboards/from-query\` — create single-panel dashboard (\`{ name, spec, shared?, tags?, teamIds? }\`)
 
 ---
 
@@ -144,8 +149,37 @@ Every imported \`.json\` file MUST conform to \`dashboardExportSchema\` (\`lib/d
 
 ## Grid Layout & Collapsible Rows Rules
 - **12-column grid** (\`x\`: \`0..11\`, \`w\`: \`1..12\`, \`x + w <= 12\`), row height \`40px\`, minimum \`h: 3\`.
-- Recommended sizes: \`stat\`/\`gauge\`: \`w: 3â€“4, h: 3â€“4\`; charts: \`w: 6, h: 7â€“8\`; \`table\`/\`kanban\`/\`gallery\`/\`record\`: \`w: 6â€“12, h: 8â€“12\`.
+- Recommended sizes: \`stat\`/\`gauge\`: \`w: 3–4, h: 3–4\`; charts: \`w: 6, h: 7–8\`; \`table\`/\`kanban\`/\`gallery\`/\`record\`: \`w: 6–12, h: 8–12\`.
 - Each \`rows[i]\` occupies \`h: 1\` full-width at \`y\`; child panels set \`"row": i\` and \`y > rows[i].y\`.
+
+## Choosing the Best Visualization for Each Use Case
+
+Pick the visualization from the data shape and business question — never force a chart type that fights the data:
+
+| Use Case / Data Shape | Best Visualization | Why & Required Setup |
+| --- | --- | --- |
+| Headline KPI + recent trend (revenue, signups, orders) | \`stat\` | Use \`ORDER BY date ASC\` so \`rows.at(-1)\` is latest; returns \`>1\` rows to auto-render \`% delta\` + sparkline. Alias with clear unit (\`revenue_usd\`). Set \`highIsBad: true\` for errors/latency/open queue. |
+| Bounded 0–100% score / SLA compliance / quota | \`gauge\` | Reads \`rows[0]\`. Add \`thresholds: { warn, crit, highIsBad }\` for green/amber/red bands. |
+| Trend over time (1–6 metrics or split by category) | \`line\` / \`area\` / \`area-stacked\` | Use ISO dates on \`xField\` (\`date_trunc('day', ...)::date\` or \`DATE(...)\`) so Lizard auto-enables drag-to-brush time filtering. Use \`area-stacked\` for part-to-whole over time (\`<=6\` series). |
+| Categorical comparison (short labels, \`<=8\` buckets) | \`bar\` | Vertical bars. Name matching dashboard variable \`name === xField\` so clicking a bar cross-filters! |
+| Ranked Top-N or long category labels (\`>8\` items) | \`bar-horizontal\` | Prevents cramped rotated X labels; \`ORDER BY metric DESC LIMIT 10\`. |
+| Category split by sub-category (\`<=6\` series) | \`bar-stacked\` | \`xField\` + \`yFields\` (1) + \`seriesField\`. |
+| Share of whole (\`<=8\` categories, 1 positive measure) | \`donut\` / \`pie\` | Never exceed 8 slices — switch to \`bar-horizontal\` if \`>8\` categories. Clickable for cross-filtering when \`var.name === xField\`. |
+| 2D density / schedule / cohort matrix | \`heatmap\` | \`xField\` (up to 60) × \`seriesField\` (Y-axis, up to 30) × \`yFields[0]\`. Great for day-of-week × hour-of-day load. |
+| Correlation / outlier spread between two dimensions | \`scatter\` | \`xField\` + \`yFields\`. Time-brushable when \`xField\` is temporal. |
+| Active workflow / status queue (\`<=12\` statuses) | \`kanban\` | \`groupBy\` low-cardinality status column (\`open\`, \`pending\`, \`closed\`). Add \`linkTo\` for click-to-open records. |
+| Entities with thumbnails / avatars (\`avatar_url\`, \`image_url\`) | \`gallery\` | \`titleField\` + \`imageField\` + \`fields\` (\`<=3\` summary columns) + \`linkTo\`. |
+| Single highlighted entity / latest urgent item | \`record\` | \`LIMIT 1\`. Renders boolean pills, clickable URLs, and formatted JSON blocks. |
+| Detailed records / audit / recent orders | \`table\` | \`LIMIT 50\`. Add \`linkTo\` so clicking any row opens its record detail page. |
+
+### Layout & Dashboard Design Quality Rules
+
+- **Top-to-bottom visual hierarchy:**
+  - **Row 0 (\`y: 0\`, height \`1\`):** Executive KPIs (\`3\`–\`4\` \`stat\` / \`gauge\` cards at \`w: 3\` or \`4\`, \`h: 4\`, \`y: 1\`).
+  - **Row 1 (\`y: 5\`, height \`1\`):** Trends & Breakdowns (e.g., \`line\`/\`area-stacked\` at \`w: 6\` or \`8\`, \`h: 8\` + \`donut\`/\`bar-horizontal\` at \`w: 4\` or \`6\`, \`h: 8\`).
+  - **Row 2 (\`y: 14\`, height \`1\`):** Operational Detail (\`table\`, \`kanban\`, \`gallery\`, or \`record\` at \`w: 6\` or \`12\`, \`h: 8\`–\`10\`).
+- **No redundant panels:** Do not repeat the same breakdown as both a \`pie\` and a \`bar\`.
+- **Cross-filtering alignment:** If a dashboard has a variable \`status\` and a chart groups by \`status\`, set \`xField: "status"\` so clicking slices/bars filters the dashboard.
 
 ## All 16 Panel Visualizations (\`spec.view\`)
 - **Charts (\`kind: "chart"\`, 12 types):** \`line\`, \`area\`, \`area-stacked\`, \`bar\`, \`bar-stacked\`, \`bar-horizontal\`, \`scatter\`, \`pie\`, \`donut\`, \`heatmap\`, \`gauge\`, \`stat\`.
@@ -466,7 +500,7 @@ export const ALL_VISUALIZATION_EXAMPLES: VisualizationExample[] = [
     id: "gauge",
     title: "Gauge",
     category: "kpi",
-    description: "Radial progress arc (0â€“100 or auto-scaled) with segmented green/amber/red bands from thresholds.",
+    description: "Radial progress arc (0–100 or auto-scaled) with segmented green/amber/red bands from thresholds.",
     fieldsSummary: "yFields: [value] Â· thresholds { warn, crit, highIsBad }",
     interactions: ["Threshold arc bands", "Animated readout"],
     spec: {
@@ -495,7 +529,7 @@ export const ALL_VISUALIZATION_EXAMPLES: VisualizationExample[] = [
     title: "Area Chart",
     category: "axis",
     description: "Filled trend chart emphasizing volume over time.",
-    fieldsSummary: "xField + yFields (1â€“6) + optional seriesField",
+    fieldsSummary: "xField + yFields (1–6) + optional seriesField",
     interactions: ["Drag-to-brush time range", "Axis hover tooltip"],
     spec: {
       title: "Order Volume",
@@ -523,7 +557,7 @@ export const ALL_VISUALIZATION_EXAMPLES: VisualizationExample[] = [
     title: "Bar Chart",
     category: "axis",
     description: "Vertical categorical comparison; supports multiple metrics or seriesField grouping.",
-    fieldsSummary: "xField + yFields (1â€“6) + optional seriesField",
+    fieldsSummary: "xField + yFields (1–6) + optional seriesField",
     interactions: ["Click bar to cross-filter"],
     spec: {
       title: "Revenue by Category",
@@ -565,7 +599,7 @@ export const ALL_VISUALIZATION_EXAMPLES: VisualizationExample[] = [
     title: "Scatter Plot",
     category: "axis",
     description: "Point distribution across an X axis and one or more Y measures.",
-    fieldsSummary: "xField + yFields (1â€“6)",
+    fieldsSummary: "xField + yFields (1–6)",
     interactions: ["Drag-to-brush if temporal X"],
     spec: {
       title: "Daily Order Dispersion",
@@ -606,11 +640,11 @@ export const ALL_VISUALIZATION_EXAMPLES: VisualizationExample[] = [
     id: "heatmap",
     title: "Heatmap",
     category: "part",
-    description: "2D category matrix (up to 60 X Ã— 30 Y categories) with interactive visualMap intensity slider.",
+    description: "2D category matrix (up to 60 X × 30 Y categories) with interactive visualMap intensity slider.",
     fieldsSummary: "xField + seriesField (Y axis) + yFields[0] (intensity)",
     interactions: ["VisualMap range filter", "Cell hover tooltip"],
     spec: {
-      title: "Support Load (Day Ã— Hour)",
+      title: "Support Load (Day × Hour)",
       query: { target: "single", connections: ["support_service"], sql: HEATMAP_SQL, dialect: "mysql" },
       view: { kind: "chart", chartType: "heatmap", xField: "hour_slot", seriesField: "weekday", yFields: ["tickets"] },
     },

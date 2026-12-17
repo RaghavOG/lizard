@@ -94,6 +94,35 @@ Every imported `.json` file MUST conform to `dashboardExportSchema` (`lib/dashbo
 
 ---
 
+## Choosing the Best Visualization for Each Use Case
+
+Pick the visualization from the data shape and business question — never force a chart type that fights the data:
+
+| Use Case / Data Shape                                          | Best Visualization               | Why & Required Setup                                                                                                                                                                                    |
+| -------------------------------------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Headline KPI + recent trend (revenue, signups, orders)         | `stat`                           | Use `ORDER BY date ASC` so `rows.at(-1)` is latest; returns `>1` rows to auto-render `% delta` + sparkline. Alias with clear unit (`revenue_usd`). Set `highIsBad: true` for errors/latency/open queue. |
+| Bounded 0–100% score / SLA compliance / quota                  | `gauge`                          | Reads `rows[0]`. Add `thresholds: { warn, crit, highIsBad }` for green/amber/red bands.                                                                                                                 |
+| Trend over time (1–6 metrics or split by category)             | `line` / `area` / `area-stacked` | Use ISO dates on `xField` (`date_trunc('day', ...)::date` or `DATE(...)`) so Lizard auto-enables drag-to-brush time filtering. Use `area-stacked` for part-to-whole over time (`<=6` series).           |
+| Categorical comparison (short labels, `<=8` buckets)           | `bar`                            | Vertical bars. Name matching dashboard variable `name === xField` so clicking a bar cross-filters!                                                                                                      |
+| Ranked Top-N or long category labels (`>8` items)              | `bar-horizontal`                 | Prevents cramped rotated X labels; `ORDER BY metric DESC LIMIT 10`.                                                                                                                                     |
+| Category split by sub-category (`<=6` series)                  | `bar-stacked`                    | `xField` + `yFields` (1) + `seriesField`.                                                                                                                                                               |
+| Share of whole (`<=8` categories, 1 positive measure)          | `donut` / `pie`                  | Never exceed 8 slices — switch to `bar-horizontal` if `>8` categories. Clickable for cross-filtering when `var.name === xField`.                                                                        |
+| 2D density / schedule / cohort matrix                          | `heatmap`                        | `xField` (up to 60) × `seriesField` (Y-axis, up to 30) × `yFields[0]`. Great for day-of-week × hour-of-day load.                                                                                        |
+| Correlation / outlier spread between two dimensions            | `scatter`                        | `xField` + `yFields`. Time-brushable when `xField` is temporal.                                                                                                                                         |
+| Active workflow / status queue (`<=12` statuses)               | `kanban`                         | `groupBy` low-cardinality status column (`open`, `pending`, `closed`). Add `linkTo` for click-to-open records.                                                                                          |
+| Entities with thumbnails / avatars (`avatar_url`, `image_url`) | `gallery`                        | `titleField` + `imageField` + `fields` (`<=3` summary columns) + `linkTo`.                                                                                                                              |
+| Single highlighted entity / latest urgent item                 | `record`                         | `LIMIT 1`. Renders boolean pills, clickable URLs, and formatted JSON blocks.                                                                                                                            |
+| Detailed records / audit / recent orders                       | `table`                          | `LIMIT 50`. Add `linkTo` so clicking any row opens its record detail page.                                                                                                                              |
+
+### Layout & Dashboard Design Quality Rules
+
+- **Top-to-bottom visual hierarchy:**
+  - **Row 0 (`y: 0`, height `1`):** Executive KPIs (`3`–`4` `stat` / `gauge` cards at `w: 3` or `4`, `h: 4`, `y: 1`).
+  - **Row 1 (`y: 5`, height `1`):** Trends & Breakdowns (e.g., `line`/`area-stacked` at `w: 6` or `8`, `h: 8` + `donut`/`bar-horizontal` at `w: 4` or `6`, `h: 8`).
+  - **Row 2 (`y: 14`, height `1`):** Operational Detail (`table`, `kanban`, `gallery`, or `record` at `w: 6` or `12`, `h: 8`–`10`).
+- **No redundant panels:** Do not repeat the same breakdown as both a `pie` and a `bar`.
+- **Cross-filtering alignment:** If a dashboard has a variable `status` and a chart groups by `status`, set `xField: "status"` so clicking slices/bars filters the dashboard.
+
 ## All 16 Panel Visualizations (`spec.view`)
 
 ### 1. Charts (`view.kind = "chart"`, 12 `chartType` values)
