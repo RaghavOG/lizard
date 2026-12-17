@@ -487,7 +487,7 @@ export const ALL_VISUALIZATION_EXAMPLES: VisualizationExample[] = [
     title: "Stat Card (+ Sparkline & % Delta)",
     category: "kpi",
     description: "Big KPI readout with threshold colors. Returning >1 chronological rows automatically adds a % delta badge and sparkline.",
-    fieldsSummary: "yFields: [value] Â· optional thresholds { warn, crit, highIsBad }",
+    fieldsSummary: "yFields: [value] · optional thresholds { warn, crit, highIsBad }",
     interactions: ["Threshold coloring", "Auto sparkline", "First-to-last % delta"],
     spec: {
       title: "Daily Revenue",
@@ -501,7 +501,7 @@ export const ALL_VISUALIZATION_EXAMPLES: VisualizationExample[] = [
     title: "Gauge",
     category: "kpi",
     description: "Radial progress arc (0–100 or auto-scaled) with segmented green/amber/red bands from thresholds.",
-    fieldsSummary: "yFields: [value] Â· thresholds { warn, crit, highIsBad }",
+    fieldsSummary: "yFields: [value] · thresholds { warn, crit, highIsBad }",
     interactions: ["Threshold arc bands", "Animated readout"],
     spec: {
       title: "SLA Compliance %",
