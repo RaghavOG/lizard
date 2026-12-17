@@ -10,7 +10,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
-import { ChevronDown, LayoutGrid, Lock, Plus, Search, Sparkles, Upload, Users, Wand2, X } from "lucide-react";
+import { ChevronDown, LayoutGrid, Lock, Plus, Search, Sparkles, Upload, Users, X } from "lucide-react";
 import { DashboardPinButton } from "@/components/charts/dashboard-pin-button";
 import { Button } from "@/components/button";
 import { Button as UiButton } from "@/components/ui/button";
@@ -113,9 +113,6 @@ export default function DashboardsPage() {
                   <ChevronDown className="size-3.5" />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-48">
-                  <DropdownMenuItem render={<Link href="/dashboards/build" />}>
-                    <Wand2 className="size-3.5" /> Custom builder
-                  </DropdownMenuItem>
                   {config.features.ai && (
                     <DropdownMenuItem render={<Link href="/dashboards/generate" />}>
                       <Sparkles className="size-3.5" /> Generate with AI

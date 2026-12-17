@@ -66,6 +66,106 @@ Then summarize:
 2. The panels, charts, cards, and filters included in \`lizard-dashboard.json\`.
 3. Exact Connection Mapping Table (Lizard connection name -> engine -> database) expected when importing at \`/dashboards/import\`.`;
 
+export const CLAUDE_SKILL_CONTENT = `---
+name: lizard-dashboard
+description: Complete specification and workflow for designing, generating, and importing Lizard dashboards (\`DashboardExport\` v1 JSON). Use when creating Lizard dashboards, writing panel \`BlockSpec\` definitions, configuring ECharts/table/kanban/gallery/record views, setting up variables or collapsible rows, or exporting/importing dashboards via \`/dashboards/import\` or \`/api/dashboards/import\`.
+---
+
+# Lizard Dashboard & Import Structure Skill
+
+Use this skill whenever you need to design, generate, validate, or import dashboards for **Lizard**.
+
+## Ways to Create a Dashboard in Lizard
+
+1. **JSON Import UI (\`/dashboards/import\`)** — Paste \`DashboardExport\` v1 JSON or drop a \`.json\` file. Creates a new dashboard via \`POST /api/dashboards/import\`.
+2. **Replace Existing Dashboard JSON (\`/dashboards/[id]/settings?tab=json\`)** — Edit, paste, or upload \`DashboardExport\` v1 JSON to overwrite settings, variables, rows, and all panels of an existing dashboard.
+3. **Manual Builder (\`/dashboards\` -> New dashboard -> Edit mode)** — Add panels via **Describe it** (AI panel builder via \`POST /api/ai/chart\`) or **Write a query** (\`QueryComposer\` supporting SQL, MongoDB shell, and DuckDB federation).
+4. **Full AI Dashboard Generation (\`/dashboards/generate\`)** — Two-stage pipeline (\`POST /api/ai/dashboard/outline\` -> parallel \`POST /api/ai/dashboard/panel\` -> \`packPanels\` -> \`POST /api/dashboards/import\`).
+5. **Duplicate (\`/dashboards/[id]\` -> Edit mode -> Duplicate)** — Calls \`POST /api/dashboards/[id]/duplicate\`.
+6. **From Version History (\`/dashboards/[id]/settings?tab=history\`)** — Restore any of the last 100 snapshots or click **New dashboard** to clone a snapshot.
+7. **Copy & Paste Panels** — Copy a single panel (\`PanelWithSpec\` JSON) via the panel menu (**Copy panel**) and paste with \`Ctrl/Cmd+V\` or **Paste panel** in edit mode on any dashboard.
+8. **API Endpoints**:
+   - \`POST /api/dashboards\` — create empty dashboard
+   - \`POST /api/dashboards/import\` — import full \`DashboardExport\` v1 payload
+   - \`POST /api/dashboards/[id]/panels\` — add single panel (\`{ id: uuid, spec, pos }\`)
+   - \`POST /api/dashboards/from-query\` — create single-panel dashboard (\`{ name, spec, shared?, tags?, teamIds? }\`)
+
+---
+
+## Dashboard Import JSON Structure (\`DashboardExport\` v1)
+
+Every imported \`.json\` file MUST conform to \`dashboardExportSchema\` (\`lib/dashboard-export.ts\`), \`dashboardVariableSchema\` (\`lib/schemas/dashboard.ts\`), and \`blockSpecSchema\` (\`lib/schemas/block-spec.ts\`):
+
+\`\`\`json
+{
+  "version": 1,
+  "name": "Executive Revenue & Operations",
+  "refreshSeconds": 60,
+  "showDatetime": true,
+  "datetimeDefault": { "from": "now-30d", "to": "now" },
+  "variables": [],
+  "rows": [{ "title": "Key Metrics", "y": 0, "collapsed": false }],
+  "panels": [
+    {
+      "x": 0,
+      "y": 1,
+      "w": 4,
+      "h": 4,
+      "row": 0,
+      "spec": {
+        "title": "Total Revenue",
+        "query": {
+          "target": "single",
+          "connections": ["orders_service"],
+          "sql": "SELECT sum(total_cents) / 100.0 AS revenue FROM public.orders WHERE created_at BETWEEN '\${datetime.from}' AND '\${datetime.to}'",
+          "dialect": "postgres"
+        },
+        "view": {
+          "kind": "chart",
+          "chartType": "stat",
+          "yFields": ["revenue"],
+          "thresholds": { "warn": 5000, "crit": 1000, "highIsBad": false }
+        },
+        "cacheSeconds": 60
+      }
+    }
+  ]
+}
+\`\`\`
+
+### Top-Level Fields
+- \`version\`: \`1\` (required)
+- \`name\`: non-empty string (required)
+- \`refreshSeconds\`: \`number | null\` (UI presets: \`null\`, \`5\`, \`10\`, \`30\`, \`60\`, \`300\`)
+- \`showDatetime\`: boolean (optional; auto-shown if any panel uses \`\${datetime.from}\` / \`\${datetime.to}\`)
+- \`datetimeDefault\`: \`{ from, to } | { value?, unit } | null\`
+- \`variables\`: \`DashboardVariable[]\` (required, may be \`[]\`)
+- \`rows\`: optional \`{ title, y, collapsed }[]\`
+- \`panels\`: \`{ x, y, w, h, row?, spec }[]\`
+
+## Grid Layout & Collapsible Rows Rules
+- **12-column grid** (\`x\`: \`0..11\`, \`w\`: \`1..12\`, \`x + w <= 12\`), row height \`40px\`, minimum \`h: 3\`.
+- Recommended sizes: \`stat\`/\`gauge\`: \`w: 3–4, h: 3–4\`; charts: \`w: 6, h: 7–8\`; \`table\`/\`kanban\`/\`gallery\`/\`record\`: \`w: 6–12, h: 8–12\`.
+- Each \`rows[i]\` occupies \`h: 1\` full-width at \`y\`; child panels set \`"row": i\` and \`y > rows[i].y\`.
+
+## All 16 Panel Visualizations (\`spec.view\`)
+- **Charts (\`kind: "chart"\`, 12 types):** \`line\`, \`area\`, \`area-stacked\`, \`bar\`, \`bar-stacked\`, \`bar-horizontal\`, \`scatter\`, \`pie\`, \`donut\`, \`heatmap\`, \`gauge\`, \`stat\`.
+  - \`stat\` reads \`rows.at(-1)\` and draws a sparkline + % delta when \`rows.length > 1\`; \`thresholds.highIsBad\` controls threshold & delta colors (default \`false\`).
+  - \`gauge\` reads \`rows[0]\` with threshold bands.
+  - \`line\`/\`area\`/\`area-stacked\`/\`scatter\` support drag-to-brush time filtering; \`bar\`/\`pie\`/\`donut\` support cross-filtering.
+- **Table (\`kind: "table"\`):** \`{ kind: "table", columns?: string[] }\`
+- **Kanban (\`kind: "kanban"\`):** \`{ kind: "kanban", groupBy, titleField?, keyField? }\`
+- **Gallery (\`kind: "gallery"\`):** \`{ kind: "gallery", titleField?, imageField?, fields: string[] }\`
+- **Details (\`kind: "record"\`):** \`{ kind: "record", titleField?, subtitleField?, imageField? }\`
+- Optional \`spec.linkTo\`: \`{ connection, schema?, table, keyField, keyColumn }\` and \`spec.cacheSeconds\` (\`0..3600\`).
+
+## Query Dialects, Variables & Optional \`[[ ... ]]\` Clauses
+- **Postgres (\`single\`):** \`schema.table\`. **MySQL (\`single\`):** \`table\`. **DuckDB file (\`single\`):** \`table\` or \`connection.table\`.
+- **Federated (\`target: "federated"\`, \`dialect: "duckdb"\`):** \`connection.<schema_or_db>.table\` (Postgres \`conn.public.table\`, MySQL \`conn.<mysql_db>.table\`, Mongo \`conn.<db>.<collection>\`).
+- **MongoDB (\`single\`, \`dialect: "mongo"\`):** read-only shell \`aggregate([...])\` with \`$project\` mapping \`_id\` out to named fields.
+- **Variables:** \`text\`, \`select\` (\`static\` or \`query\`, single or \`multi: true\` + \`includeAll: true\` + \`values: ["$__all"]\`), \`autocomplete\` (\`\${q}\`), \`daterange\`.
+- Wrap optional filters in \`[[ ... ]]\` (stripped automatically when empty or \`"$__all"\`).`;
+
 function avatarSvg(initials: string, bg: string): string {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="96" viewBox="0 0 160 96"><rect width="160" height="96" fill="${bg}"/><circle cx="80" cy="48" r="26" fill="rgba(255,255,255,0.18)"/><text x="80" y="55" font-family="system-ui,sans-serif" font-size="20" font-weight="600" fill="#ffffff" text-anchor="middle">${initials}</text></svg>`;
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
