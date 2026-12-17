@@ -1,30 +1,27 @@
 "use client";
 
-import { useMemo, useState, type CSSProperties } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { BookOpen, CalendarRange, Check, Copy, LayoutGrid, Plug, Rows3, Sparkles, Terminal, Upload } from "lucide-react";
+import { z } from "zod";
+import { BookOpen, Check, Copy, LayoutGrid, Sparkles, Terminal, Upload } from "lucide-react";
 import { toast } from "sonner";
-import type { BlockSpec, QueryResult } from "@/lib/types";
-import { blockViewLabel } from "@/lib/types";
+import type { BlockSpec } from "@/lib/types";
 import { config } from "@/config/client";
 import { copyText } from "@/lib/clipboard";
-import { type PanelExport } from "@/lib/dashboard-export";
+import { createQuerySchema } from "@/hooks/query-schema";
 import { usePermission } from "@/hooks/permission";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BlockRenderer } from "@/components/charts/block-renderer";
-import {
-  ALL_VISUALIZATION_EXAMPLES,
-  CLAUDE_SKILL_CONTENT,
-  IDE_DASHBOARD_PROMPT,
-  SAMPLE_DASHBOARDS,
-  type SampleDashboardTemplate,
-  type VisualizationCategory,
-} from "./sample-data";
+import { ALL_VISUALIZATION_EXAMPLES, CLAUDE_SKILL_CONTENT, IDE_DASHBOARD_PROMPT, type VisualizationCategory } from "./sample-data";
+
+const TABS = ["visualizations", "ide-prompt", "claude-skill"] as const;
+type ReferenceTab = (typeof TABS)[number];
+
+const useReferenceTabParam = createQuerySchema({ tab: z.enum(TABS).default("visualizations") });
 
 const CATEGORY_TABS: { id: VisualizationCategory; label: string }[] = [
   { id: "all", label: "All (16)" },
@@ -54,146 +51,27 @@ function CopyButton({ text, label = "Copy", size = "sm" }: { text: string; label
   );
 }
 
-function SamplePanelCard({ panel, result }: { panel: PanelExport; result: QueryResult }) {
-  const previewSpec: BlockSpec = { ...panel.spec, linkTo: undefined };
-  const heightPx = Math.max(150, panel.h * 34);
-
-  return (
-    <div
-      className="panel p-3 flex flex-col min-w-0 overflow-hidden col-span-12 md:[grid-column:span_var(--span)/span_var(--span)]"
-      style={{ "--span": panel.w, height: heightPx } as CSSProperties}
-    >
-      <div className="flex items-center gap-1.5 mb-2 shrink-0">
-        <span className="text-[13px] font-medium truncate">{panel.spec.title}</span>
-        <span className="tag shrink-0" style={{ fontSize: 10 }}>
-          {blockViewLabel(panel.spec.view)}
-        </span>
-      </div>
-      <div className="flex-1 min-h-0 min-w-0 overflow-hidden">
-        <BlockRenderer spec={previewSpec} result={result} height="100%" />
-      </div>
-    </div>
-  );
-}
-
-function SampleDashboardViewer({ sample }: { sample: SampleDashboardTemplate }) {
-  const referenced = useMemo(() => [...new Set(sample.exportData.panels.flatMap((p) => p.spec.query.connections))], [sample]);
-  const rows = sample.exportData.rows ?? [];
-
-  const rowGroups = useMemo(() => {
-    if (rows.length === 0) return null;
-    return rows.map((row, idx) => ({
-      row,
-      items: sample.exportData.panels
-        .map((panel, pIdx) => ({ panel, result: sample.results[pIdx]! }))
-        .filter(({ panel }) => panel.row === idx),
-    }));
-  }, [rows, sample]);
-
-  return (
-    <div className="space-y-4">
-      <Card>
-        <CardContent className="p-4 space-y-3">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-[15px] font-semibold">{sample.name}</h2>
-              <span className="tag">{sample.exportData.panels.length} panels</span>
-              {sample.exportData.refreshSeconds && <span className="tag">refreshes every {sample.exportData.refreshSeconds}s</span>}
-              {sample.exportData.showDatetime && (
-                <span className="tag gap-1">
-                  <CalendarRange className="size-2.5" /> date range
-                </span>
-              )}
-            </div>
-            <p className="text-[12.5px]" style={{ color: "var(--muted-foreground)" }}>
-              {sample.subtitle}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            {sample.highlights.map((h) => (
-              <Badge key={h} variant="outline" className="bg-muted">
-                {h}
-              </Badge>
-            ))}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-4 pt-1 border-t border-border text-[12px]">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span style={{ color: "var(--muted-foreground-faint)" }}>Connections:</span>
-              {referenced.map((conn) => (
-                <span key={conn} className="tag gap-1">
-                  <Plug className="size-2.5" /> {conn}
-                </span>
-              ))}
-            </div>
-            {sample.exportData.variables.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span style={{ color: "var(--muted-foreground-faint)" }}>Variables:</span>
-                {sample.exportData.variables.map((v) => (
-                  <span key={v.name} className="tag code">
-                    ${"{"}
-                    {v.name}
-                    {"}"} ({v.type}
-                    {v.type === "select" && v.multi ? " · multi" : ""})
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
-        </CardContent>
-      </Card>
-
-      {rowGroups ? (
-        <div className="space-y-4">
-          {rowGroups.map(({ row, items }) => (
-            <div key={row.title} className="space-y-2">
-              <div className="flex items-center gap-2">
-                <Rows3 className="size-3.5" style={{ color: "var(--muted-foreground)" }} />
-                <span className="text-[13px] font-medium">{row.title}</span>
-                <span className="h-px flex-1" style={{ background: "var(--border)" }} />
-              </div>
-              <div className="grid grid-cols-12 gap-2.5">
-                {items.map(({ panel, result }) => (
-                  <SamplePanelCard key={panel.spec.title} panel={panel} result={result} />
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div className="grid grid-cols-12 gap-2.5">
-          {sample.exportData.panels.map((panel, i) => (
-            <SamplePanelCard key={panel.spec.title} panel={panel} result={sample.results[i]!} />
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-export default function SampleDashboardsPage() {
+export default function DashboardReferencePage() {
   const { canEdit } = usePermission();
-  const [selectedSampleId, setSelectedSampleId] = useState<string>(SAMPLE_DASHBOARDS[0]!.id);
+  const [{ tab }, setTabParam] = useReferenceTabParam();
   const [vizCategory, setVizCategory] = useState<VisualizationCategory>("all");
 
-  const activeSample = SAMPLE_DASHBOARDS.find((s) => s.id === selectedSampleId) ?? SAMPLE_DASHBOARDS[0]!;
   const visibleVisualizations =
     vizCategory === "all" ? ALL_VISUALIZATION_EXAMPLES : ALL_VISUALIZATION_EXAMPLES.filter((v) => v.category === vizCategory);
 
   return (
     <div className="container mx-auto space-y-5 pb-10">
       <Breadcrumbs
-        items={[{ label: "Home", link: "/" }, { label: "Dashboards", link: "/dashboards" }, { label: "Samples & capabilities" }]}
+        items={[{ label: "Home", link: "/" }, { label: "Dashboards", link: "/dashboards" }, { label: "Visualizations & prompts" }]}
       />
 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold mb-1 flex items-center gap-2">
-            <LayoutGrid className="size-4.5" /> Sample Dashboards &amp; Capabilities
+            <LayoutGrid className="size-4.5" /> Visualizations, IDE Prompt &amp; Claude Skill
           </h1>
           <p className="text-[13px]" style={{ color: "var(--muted-foreground)" }}>
-            See everything you can show in a Lizard dashboard, plus the copy-paste IDE analysis prompt and Claude Skill.
+            Explore every chart and view type Lizard supports, or copy the IDE prompt and Claude Skill to generate importable dashboards.
           </p>
         </div>
         {canEdit && (
@@ -210,29 +88,18 @@ export default function SampleDashboardsPage() {
         )}
       </div>
 
-      <Tabs defaultValue="samples">
+      <Tabs value={tab} onValueChange={(next) => setTabParam({ tab: next as ReferenceTab })}>
         <TabsList>
-          <TabsTrigger value="samples">
-            <LayoutGrid className="size-3.5" /> Sample Dashboards
-          </TabsTrigger>
           <TabsTrigger value="visualizations">
-            <Sparkles className="size-3.5" /> All 16 Visualizations
+            <LayoutGrid className="size-3.5" /> All 16 Visualizations
           </TabsTrigger>
-          <TabsTrigger value="prompt-skill">
-            <Terminal className="size-3.5" /> IDE Prompt &amp; Claude Skill
+          <TabsTrigger value="ide-prompt">
+            <Terminal className="size-3.5" /> IDE Prompt
+          </TabsTrigger>
+          <TabsTrigger value="claude-skill">
+            <BookOpen className="size-3.5" /> Claude Skill
           </TabsTrigger>
         </TabsList>
-
-        <TabsContent value="samples" className="space-y-4 pt-3">
-          <div className="flex flex-wrap gap-2">
-            {SAMPLE_DASHBOARDS.map((s) => (
-              <Chip key={s.id} active={s.id === activeSample.id} onClick={() => setSelectedSampleId(s.id)}>
-                {s.name}
-              </Chip>
-            ))}
-          </div>
-          <SampleDashboardViewer sample={activeSample} />
-        </TabsContent>
 
         <TabsContent value="visualizations" className="space-y-4 pt-3">
           <div className="flex flex-wrap gap-1.5">
@@ -284,7 +151,7 @@ export default function SampleDashboardsPage() {
           </div>
         </TabsContent>
 
-        <TabsContent value="prompt-skill" className="space-y-4 pt-3">
+        <TabsContent value="ide-prompt" className="space-y-4 pt-3">
           <Card>
             <CardContent className="p-4 space-y-3">
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -301,14 +168,16 @@ export default function SampleDashboardsPage() {
                 <CopyButton text={IDE_DASHBOARD_PROMPT} label="Copy IDE prompt" />
               </div>
               <pre
-                className="code text-[11.5px] p-3 rounded-lg border overflow-auto max-h-96 whitespace-pre-wrap scrollbar-thin"
+                className="code text-[11.5px] p-3 rounded-lg border overflow-auto max-h-[65vh] whitespace-pre-wrap scrollbar-thin"
                 style={{ background: "var(--background)", borderColor: "var(--border)" }}
               >
                 {IDE_DASHBOARD_PROMPT}
               </pre>
             </CardContent>
           </Card>
+        </TabsContent>
 
+        <TabsContent value="claude-skill" className="space-y-4 pt-3">
           <Card>
             <CardContent className="p-4 space-y-3">
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -324,7 +193,7 @@ export default function SampleDashboardsPage() {
                 <CopyButton text={CLAUDE_SKILL_CONTENT} label="Copy Claude skill" />
               </div>
               <pre
-                className="code text-[11.5px] p-3 rounded-lg border overflow-auto max-h-96 whitespace-pre-wrap scrollbar-thin"
+                className="code text-[11.5px] p-3 rounded-lg border overflow-auto max-h-[65vh] whitespace-pre-wrap scrollbar-thin"
                 style={{ background: "var(--background)", borderColor: "var(--border)" }}
               >
                 {CLAUDE_SKILL_CONTENT}

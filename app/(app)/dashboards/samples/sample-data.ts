@@ -1,5 +1,4 @@
-import type { BlockSpec, QueryResult } from "@/lib/types";
-import type { DashboardExport } from "@/lib/dashboard-export";
+﻿import type { BlockSpec, QueryResult } from "@/lib/types";
 
 export const IDE_DASHBOARD_PROMPT = `Analyze this codebase and design a complete, production-ready Lizard dashboard export file (\`lizard-dashboard.json\`) that I can import directly into Lizard (\`/dashboards/import\`).
 
@@ -14,16 +13,16 @@ Choose the most insightful mix of panels for this domain:
 - **KPI / Single-Value Cards**:
   - \`stat\` (no \`xField\`, exactly 1 \`yFields\` entry): Displays the **last row's** value as a big KPI number. If the query returns multiple chronological rows (\`ORDER BY time ASC\`), Lizard automatically renders a **% delta badge** (first vs last row) and an **inline area sparkline**. Supports \`thresholds: { warn, crit, highIsBad }\` (set \`highIsBad: true\` for error rates, latency, open tickets, etc. so increases show red).
   - \`gauge\` (no \`xField\`, exactly 1 \`yFields\` entry): Radial progress arc displaying \`rows[0]\` with green/amber/red bands from \`thresholds\`.
-- **Time-Series & Axis Charts** (require \`xField\`, support 1–6 \`yFields\` OR 1 \`yFields\` + \`seriesField\` split; temporal X axes auto-sort and support drag-to-brush time filtering):
+- **Time-Series & Axis Charts** (require \`xField\`, support 1â€“6 \`yFields\` OR 1 \`yFields\` + \`seriesField\` split; temporal X axes auto-sort and support drag-to-brush time filtering):
   - \`line\`, \`area\`, \`area-stacked\`, \`bar\`, \`bar-stacked\`, \`bar-horizontal\`, \`scatter\`
 - **Part-to-Whole & 2D Matrix**:
   - \`pie\`, \`donut\` (1 \`yFields\`, <=8 categories; clickable for cross-filtering)
   - \`heatmap\` (\`xField\` x \`seriesField\` [Y-axis category] x 1 \`yFields\` [intensity])
 - **Operational Data Blocks**:
   - \`table\` (\`columns?: string[]\` optional; shows up to 50 rows with row JSON inspection)
-  - \`kanban\` (\`groupBy\`, optional \`titleField\`, \`keyField\` — great for statuses/workflows with <=12 distinct values)
-  - \`gallery\` (\`titleField\`, optional \`imageField\`, \`fields: string[]\` — great for users/products/items with images)
-  - \`record\` (\`titleField\`, \`subtitleField\`, \`imageField\` — renders \`rows[0]\` as a 2-column detail card with boolean pills, JSON blocks, and clickable URLs)
+  - \`kanban\` (\`groupBy\`, optional \`titleField\`, \`keyField\` â€” great for statuses/workflows with <=12 distinct values)
+  - \`gallery\` (\`titleField\`, optional \`imageField\`, \`fields: string[]\` â€” great for users/products/items with images)
+  - \`record\` (\`titleField\`, \`subtitleField\`, \`imageField\` â€” renders \`rows[0]\` as a 2-column detail card with boolean pills, JSON blocks, and clickable URLs)
 - **Interactivity & Filters**:
   - Global date range (\`showDatetime: true\`, \`datetimeDefault: { "from": "now-30d", "to": "now" }\`) referenced in SQL as \`'\${datetime.from}'\` / \`'\${datetime.to}'\` (or \`ISODate('\${datetime.from}')\` in MongoDB).
   - Dashboard \`variables\` (\`text\`, \`select\` with \`static\` or \`query\` source + optional \`multi: true\` & \`includeAll: true\`, \`autocomplete\` with \`\${q}\`, \`daterange\`) referenced via \`\${var_name}\`.
@@ -43,7 +42,7 @@ Write a valid JSON file named \`lizard-dashboard.json\` in the repo root matchin
   - \`variables\`: array of \`{ name, label, type, ... }\` (\`name\` must match \`/^[a-zA-Z][a-zA-Z0-9_]*$/\`; never name a variable \`datetime\` or \`q\`)
   - \`rows\`: optional array of \`{ title, y, collapsed }\` (each row occupies height \`1\` at \`y\`)
   - \`panels\`: array of \`{ x, y, w, h, row?, spec }\`:
-    - 12-column grid: \`x\` in \`0..11\`, \`w\` in \`1..12\` (\`x + w <= 12\`), \`h >= 3\` (\`stat\`/\`gauge\`: \`w: 3–4, h: 3–4\`; charts: \`w: 6, h: 7–8\`; \`table\`/\`kanban\`/\`gallery\`: \`w: 6–12, h: 8–10\`).
+    - 12-column grid: \`x\` in \`0..11\`, \`w\` in \`1..12\` (\`x + w <= 12\`), \`h >= 3\` (\`stat\`/\`gauge\`: \`w: 3â€“4, h: 3â€“4\`; charts: \`w: 6, h: 7â€“8\`; \`table\`/\`kanban\`/\`gallery\`: \`w: 6â€“12, h: 8â€“10\`).
     - If \`rows\` is used, panels under \`rows[i]\` must have \`"row": i\` and \`y > rows[i].y\` (and \`< rows[i+1].y\`).
     - \`spec\`: \`{ title, query: { target: "single" | "federated", connections: [...], sql, dialect: "postgres" | "mysql" | "duckdb" | "mongo" }, view, linkTo?, cacheSeconds? }\` (\`cacheSeconds\` in \`0..3600\`).
 - Query rules:
@@ -77,18 +76,18 @@ Use this skill whenever you need to design, generate, validate, or import dashbo
 
 ## Ways to Create a Dashboard in Lizard
 
-1. **JSON Import UI (\`/dashboards/import\`)** — Paste \`DashboardExport\` v1 JSON or drop a \`.json\` file. Creates a new dashboard via \`POST /api/dashboards/import\`.
-2. **Replace Existing Dashboard JSON (\`/dashboards/[id]/settings?tab=json\`)** — Edit, paste, or upload \`DashboardExport\` v1 JSON to overwrite settings, variables, rows, and all panels of an existing dashboard.
-3. **Manual Builder (\`/dashboards\` -> New dashboard -> Edit mode)** — Add panels via **Describe it** (AI panel builder via \`POST /api/ai/chart\`) or **Write a query** (\`QueryComposer\` supporting SQL, MongoDB shell, and DuckDB federation).
-4. **Full AI Dashboard Generation (\`/dashboards/generate\`)** — Two-stage pipeline (\`POST /api/ai/dashboard/outline\` -> parallel \`POST /api/ai/dashboard/panel\` -> \`packPanels\` -> \`POST /api/dashboards/import\`).
-5. **Duplicate (\`/dashboards/[id]\` -> Edit mode -> Duplicate)** — Calls \`POST /api/dashboards/[id]/duplicate\`.
-6. **From Version History (\`/dashboards/[id]/settings?tab=history\`)** — Restore any of the last 100 snapshots or click **New dashboard** to clone a snapshot.
-7. **Copy & Paste Panels** — Copy a single panel (\`PanelWithSpec\` JSON) via the panel menu (**Copy panel**) and paste with \`Ctrl/Cmd+V\` or **Paste panel** in edit mode on any dashboard.
+1. **JSON Import UI (\`/dashboards/import\`)** â€” Paste \`DashboardExport\` v1 JSON or drop a \`.json\` file. Creates a new dashboard via \`POST /api/dashboards/import\`.
+2. **Replace Existing Dashboard JSON (\`/dashboards/[id]/settings?tab=json\`)** â€” Edit, paste, or upload \`DashboardExport\` v1 JSON to overwrite settings, variables, rows, and all panels of an existing dashboard.
+3. **Manual Builder (\`/dashboards\` -> New dashboard -> Edit mode)** â€” Add panels via **Describe it** (AI panel builder via \`POST /api/ai/chart\`) or **Write a query** (\`QueryComposer\` supporting SQL, MongoDB shell, and DuckDB federation).
+4. **Full AI Dashboard Generation (\`/dashboards/generate\`)** â€” Two-stage pipeline (\`POST /api/ai/dashboard/outline\` -> parallel \`POST /api/ai/dashboard/panel\` -> \`packPanels\` -> \`POST /api/dashboards/import\`).
+5. **Duplicate (\`/dashboards/[id]\` -> Edit mode -> Duplicate)** â€” Calls \`POST /api/dashboards/[id]/duplicate\`.
+6. **From Version History (\`/dashboards/[id]/settings?tab=history\`)** â€” Restore any of the last 100 snapshots or click **New dashboard** to clone a snapshot.
+7. **Copy & Paste Panels** â€” Copy a single panel (\`PanelWithSpec\` JSON) via the panel menu (**Copy panel**) and paste with \`Ctrl/Cmd+V\` or **Paste panel** in edit mode on any dashboard.
 8. **API Endpoints**:
-   - \`POST /api/dashboards\` — create empty dashboard
-   - \`POST /api/dashboards/import\` — import full \`DashboardExport\` v1 payload
-   - \`POST /api/dashboards/[id]/panels\` — add single panel (\`{ id: uuid, spec, pos }\`)
-   - \`POST /api/dashboards/from-query\` — create single-panel dashboard (\`{ name, spec, shared?, tags?, teamIds? }\`)
+   - \`POST /api/dashboards\` â€” create empty dashboard
+   - \`POST /api/dashboards/import\` â€” import full \`DashboardExport\` v1 payload
+   - \`POST /api/dashboards/[id]/panels\` â€” add single panel (\`{ id: uuid, spec, pos }\`)
+   - \`POST /api/dashboards/from-query\` â€” create single-panel dashboard (\`{ name, spec, shared?, tags?, teamIds? }\`)
 
 ---
 
@@ -145,7 +144,7 @@ Every imported \`.json\` file MUST conform to \`dashboardExportSchema\` (\`lib/d
 
 ## Grid Layout & Collapsible Rows Rules
 - **12-column grid** (\`x\`: \`0..11\`, \`w\`: \`1..12\`, \`x + w <= 12\`), row height \`40px\`, minimum \`h: 3\`.
-- Recommended sizes: \`stat\`/\`gauge\`: \`w: 3–4, h: 3–4\`; charts: \`w: 6, h: 7–8\`; \`table\`/\`kanban\`/\`gallery\`/\`record\`: \`w: 6–12, h: 8–12\`.
+- Recommended sizes: \`stat\`/\`gauge\`: \`w: 3â€“4, h: 3â€“4\`; charts: \`w: 6, h: 7â€“8\`; \`table\`/\`kanban\`/\`gallery\`/\`record\`: \`w: 6â€“12, h: 8â€“12\`.
 - Each \`rows[i]\` occupies \`h: 1\` full-width at \`y\`; child panels set \`"row": i\` and \`y > rows[i].y\`.
 
 ## All 16 Panel Visualizations (\`spec.view\`)
@@ -454,7 +453,7 @@ export const ALL_VISUALIZATION_EXAMPLES: VisualizationExample[] = [
     title: "Stat Card (+ Sparkline & % Delta)",
     category: "kpi",
     description: "Big KPI readout with threshold colors. Returning >1 chronological rows automatically adds a % delta badge and sparkline.",
-    fieldsSummary: "yFields: [value] · optional thresholds { warn, crit, highIsBad }",
+    fieldsSummary: "yFields: [value] Â· optional thresholds { warn, crit, highIsBad }",
     interactions: ["Threshold coloring", "Auto sparkline", "First-to-last % delta"],
     spec: {
       title: "Daily Revenue",
@@ -467,8 +466,8 @@ export const ALL_VISUALIZATION_EXAMPLES: VisualizationExample[] = [
     id: "gauge",
     title: "Gauge",
     category: "kpi",
-    description: "Radial progress arc (0–100 or auto-scaled) with segmented green/amber/red bands from thresholds.",
-    fieldsSummary: "yFields: [value] · thresholds { warn, crit, highIsBad }",
+    description: "Radial progress arc (0â€“100 or auto-scaled) with segmented green/amber/red bands from thresholds.",
+    fieldsSummary: "yFields: [value] Â· thresholds { warn, crit, highIsBad }",
     interactions: ["Threshold arc bands", "Animated readout"],
     spec: {
       title: "SLA Compliance %",
@@ -496,7 +495,7 @@ export const ALL_VISUALIZATION_EXAMPLES: VisualizationExample[] = [
     title: "Area Chart",
     category: "axis",
     description: "Filled trend chart emphasizing volume over time.",
-    fieldsSummary: "xField + yFields (1–6) + optional seriesField",
+    fieldsSummary: "xField + yFields (1â€“6) + optional seriesField",
     interactions: ["Drag-to-brush time range", "Axis hover tooltip"],
     spec: {
       title: "Order Volume",
@@ -524,7 +523,7 @@ export const ALL_VISUALIZATION_EXAMPLES: VisualizationExample[] = [
     title: "Bar Chart",
     category: "axis",
     description: "Vertical categorical comparison; supports multiple metrics or seriesField grouping.",
-    fieldsSummary: "xField + yFields (1–6) + optional seriesField",
+    fieldsSummary: "xField + yFields (1â€“6) + optional seriesField",
     interactions: ["Click bar to cross-filter"],
     spec: {
       title: "Revenue by Category",
@@ -566,7 +565,7 @@ export const ALL_VISUALIZATION_EXAMPLES: VisualizationExample[] = [
     title: "Scatter Plot",
     category: "axis",
     description: "Point distribution across an X axis and one or more Y measures.",
-    fieldsSummary: "xField + yFields (1–6)",
+    fieldsSummary: "xField + yFields (1â€“6)",
     interactions: ["Drag-to-brush if temporal X"],
     spec: {
       title: "Daily Order Dispersion",
@@ -607,11 +606,11 @@ export const ALL_VISUALIZATION_EXAMPLES: VisualizationExample[] = [
     id: "heatmap",
     title: "Heatmap",
     category: "part",
-    description: "2D category matrix (up to 60 X × 30 Y categories) with interactive visualMap intensity slider.",
+    description: "2D category matrix (up to 60 X Ã— 30 Y categories) with interactive visualMap intensity slider.",
     fieldsSummary: "xField + seriesField (Y axis) + yFields[0] (intensity)",
     interactions: ["VisualMap range filter", "Cell hover tooltip"],
     spec: {
-      title: "Support Load (Day × Hour)",
+      title: "Support Load (Day Ã— Hour)",
       query: { target: "single", connections: ["support_service"], sql: HEATMAP_SQL, dialect: "mysql" },
       view: { kind: "chart", chartType: "heatmap", xField: "hour_slot", seriesField: "weekday", yFields: ["tickets"] },
     },
@@ -674,515 +673,5 @@ export const ALL_VISUALIZATION_EXAMPLES: VisualizationExample[] = [
       view: { kind: "record", titleField: "subject", subtitleField: "status" },
     },
     result: RECORD_RESULT,
-  },
-];
-
-export interface SampleDashboardTemplate {
-  id: string;
-  name: string;
-  subtitle: string;
-  highlights: string[];
-  exportData: DashboardExport;
-  results: QueryResult[];
-}
-
-const COMMERCE_EXPORT: DashboardExport = {
-  version: 1,
-  name: "Commerce & Revenue Fleet",
-  refreshSeconds: 60,
-  showDatetime: true,
-  datetimeDefault: { from: "now-30d", to: "now" },
-  variables: [
-    {
-      name: "status",
-      label: "Order status",
-      type: "select",
-      source: {
-        kind: "static",
-        options: [
-          { label: "Paid", value: "paid" },
-          { label: "Processing", value: "processing" },
-          { label: "Refunded", value: "refunded" },
-        ],
-      },
-      value: "",
-      multi: true,
-      includeAll: true,
-      allowEmpty: true,
-      values: ["$__all"],
-    },
-    {
-      name: "customer",
-      label: "Customer",
-      type: "autocomplete",
-      target: "single",
-      connections: ["users_service"],
-      sql: "SELECT id AS value, name AS label, email AS description FROM public.customers [[WHERE name ILIKE '%${q}%' OR email ILIKE '%${q}%']] ORDER BY name LIMIT 50",
-      dialect: "postgres",
-      valueField: "value",
-      labelField: "label",
-      descriptionField: "description",
-      value: "",
-      allowEmpty: true,
-      limit: 50,
-    },
-  ],
-  rows: [
-    { title: "Executive KPIs", y: 0, collapsed: false },
-    { title: "Revenue & Mix Trends", y: 5, collapsed: false },
-    { title: "Customers & Recent Orders (Cross-DB Federation)", y: 14, collapsed: false },
-  ],
-  panels: [
-    {
-      x: 0,
-      y: 1,
-      w: 4,
-      h: 4,
-      row: 0,
-      spec: {
-        title: "Daily Revenue (USD)",
-        query: {
-          target: "single",
-          connections: ["orders_service"],
-          sql: "SELECT date_trunc('day', created_at)::date AS day, round(sum(total_cents)/100.0, 2) AS revenue FROM public.orders WHERE created_at BETWEEN '${datetime.from}' AND '${datetime.to}' [[AND status IN (${status})]] [[AND customer_id = '${customer}']] GROUP BY 1 ORDER BY 1",
-          dialect: "postgres",
-        },
-        view: { kind: "chart", chartType: "stat", yFields: ["revenue"], thresholds: { warn: 3000, crit: 1500, highIsBad: false } },
-        cacheSeconds: 60,
-      },
-    },
-    {
-      x: 4,
-      y: 1,
-      w: 4,
-      h: 4,
-      row: 0,
-      spec: {
-        title: "Daily Orders",
-        query: {
-          target: "single",
-          connections: ["orders_service"],
-          sql: "SELECT date_trunc('day', created_at)::date AS day, count(*) AS orders FROM public.orders WHERE created_at BETWEEN '${datetime.from}' AND '${datetime.to}' [[AND status IN (${status})]] GROUP BY 1 ORDER BY 1",
-          dialect: "postgres",
-        },
-        view: { kind: "chart", chartType: "stat", yFields: ["orders"] },
-        cacheSeconds: 60,
-      },
-    },
-    {
-      x: 8,
-      y: 1,
-      w: 4,
-      h: 4,
-      row: 0,
-      spec: {
-        title: "SLA Fulfillment %",
-        query: {
-          target: "single",
-          connections: ["orders_service"],
-          sql: "SELECT round(100.0 * sum(CASE WHEN status = 'paid' THEN 1 ELSE 0 END) / count(*), 1) AS fulfillment_pct FROM public.orders WHERE created_at BETWEEN '${datetime.from}' AND '${datetime.to}'",
-          dialect: "postgres",
-        },
-        view: { kind: "chart", chartType: "gauge", yFields: ["fulfillment_pct"], thresholds: { warn: 85, crit: 70, highIsBad: false } },
-        cacheSeconds: 60,
-      },
-    },
-    {
-      x: 0,
-      y: 6,
-      w: 6,
-      h: 8,
-      row: 1,
-      spec: {
-        title: "Weekly Revenue by Region",
-        query: {
-          target: "single",
-          connections: ["orders_service"],
-          sql: "SELECT date_trunc('week', created_at)::date AS week, region, round(sum(total_cents)/100.0, 2) AS revenue FROM public.orders WHERE created_at BETWEEN '${datetime.from}' AND '${datetime.to}' GROUP BY 1, 2 ORDER BY 1",
-          dialect: "postgres",
-        },
-        view: { kind: "chart", chartType: "area-stacked", xField: "week", yFields: ["revenue"], seriesField: "region" },
-      },
-    },
-    {
-      x: 6,
-      y: 6,
-      w: 6,
-      h: 8,
-      row: 1,
-      spec: {
-        title: "Revenue Share by Category",
-        query: {
-          target: "single",
-          connections: ["orders_service"],
-          sql: CATEGORY_BREAKDOWN_SQL,
-          dialect: "postgres",
-        },
-        view: { kind: "chart", chartType: "donut", xField: "category", yFields: ["revenue"] },
-      },
-    },
-    {
-      x: 0,
-      y: 15,
-      w: 6,
-      h: 8,
-      row: 2,
-      spec: {
-        title: "Recent Customer Profiles",
-        query: { target: "single", connections: ["users_service"], sql: GALLERY_SQL, dialect: "postgres" },
-        view: { kind: "gallery", titleField: "name", imageField: "avatar_url", fields: ["email", "country", "plan"] },
-        linkTo: { connection: "users_service", schema: "public", table: "customers", keyField: "id", keyColumn: "id" },
-      },
-    },
-    {
-      x: 6,
-      y: 15,
-      w: 6,
-      h: 8,
-      row: 2,
-      spec: {
-        title: "Recent Orders (Joined Across DBs)",
-        query: {
-          target: "federated",
-          connections: ["orders_service", "users_service"],
-          sql: ORDERS_TABLE_SQL,
-          dialect: "duckdb",
-        },
-        view: { kind: "table" },
-        linkTo: { connection: "orders_service", schema: "public", table: "orders", keyField: "order_id", keyColumn: "id" },
-      },
-    },
-  ],
-};
-
-const SUPPORT_OPS_EXPORT: DashboardExport = {
-  version: 1,
-  name: "Support & SLA Operations",
-  refreshSeconds: 30,
-  showDatetime: true,
-  datetimeDefault: { from: "now-14d", to: "now" },
-  variables: [
-    {
-      name: "priority",
-      label: "Priority",
-      type: "select",
-      source: {
-        kind: "static",
-        options: [
-          { label: "Urgent", value: "urgent" },
-          { label: "High", value: "high" },
-          { label: "Medium", value: "medium" },
-          { label: "Low", value: "low" },
-        ],
-      },
-      value: "",
-      multi: false,
-      includeAll: false,
-      allowEmpty: true,
-      values: [],
-    },
-  ],
-  panels: [
-    {
-      x: 0,
-      y: 0,
-      w: 4,
-      h: 4,
-      spec: {
-        title: "Open Tickets Trend",
-        query: {
-          target: "single",
-          connections: ["support_service"],
-          sql: "SELECT DATE(created_at) AS day, count(*) AS open_tickets FROM tickets WHERE status = 'open' [[AND priority = '${priority}']] GROUP BY 1 ORDER BY 1",
-          dialect: "mysql",
-        },
-        view: { kind: "chart", chartType: "stat", yFields: ["open_tickets"], thresholds: { warn: 20, crit: 40, highIsBad: true } },
-      },
-    },
-    {
-      x: 4,
-      y: 0,
-      w: 4,
-      h: 4,
-      spec: {
-        title: "SLA Compliance %",
-        query: { target: "single", connections: ["support_service"], sql: SLA_GAUGE_SQL, dialect: "mysql" },
-        view: { kind: "chart", chartType: "gauge", yFields: ["sla_pct"], thresholds: { warn: 90, crit: 80, highIsBad: false } },
-      },
-    },
-    {
-      x: 8,
-      y: 0,
-      w: 4,
-      h: 4,
-      spec: {
-        title: "Avg First Response (mins)",
-        query: {
-          target: "single",
-          connections: ["support_service"],
-          sql: "SELECT DATE(created_at) AS day, round(avg(first_response_mins), 1) AS avg_mins FROM tickets GROUP BY 1 ORDER BY 1",
-          dialect: "mysql",
-        },
-        view: { kind: "chart", chartType: "stat", yFields: ["avg_mins"], thresholds: { warn: 30, crit: 60, highIsBad: true } },
-      },
-    },
-    {
-      x: 0,
-      y: 4,
-      w: 6,
-      h: 8,
-      spec: {
-        title: "Ticket Load (Day × Hour)",
-        query: { target: "single", connections: ["support_service"], sql: HEATMAP_SQL, dialect: "mysql" },
-        view: { kind: "chart", chartType: "heatmap", xField: "hour_slot", seriesField: "weekday", yFields: ["tickets"] },
-      },
-    },
-    {
-      x: 6,
-      y: 4,
-      w: 6,
-      h: 8,
-      spec: {
-        title: "Latest Urgent Escalation",
-        query: { target: "single", connections: ["support_service"], sql: RECORD_SQL, dialect: "mysql" },
-        view: { kind: "record", titleField: "subject", subtitleField: "status" },
-      },
-    },
-    {
-      x: 0,
-      y: 12,
-      w: 12,
-      h: 8,
-      spec: {
-        title: "Active Ticket Queue",
-        query: { target: "single", connections: ["support_service"], sql: KANBAN_SQL, dialect: "mysql" },
-        view: { kind: "kanban", groupBy: "status", titleField: "subject", keyField: "id" },
-        linkTo: { connection: "support_service", table: "tickets", keyField: "id", keyColumn: "id" },
-      },
-    },
-  ],
-};
-
-const TELEMETRY_EXPORT: DashboardExport = {
-  version: 1,
-  name: "Product Telemetry & Funnel (MongoDB)",
-  refreshSeconds: null,
-  showDatetime: true,
-  datetimeDefault: { from: "now-7d", to: "now" },
-  variables: [
-    {
-      name: "path",
-      label: "Route path",
-      type: "text",
-      value: "",
-    },
-  ],
-  panels: [
-    {
-      x: 0,
-      y: 0,
-      w: 4,
-      h: 4,
-      spec: {
-        title: "Daily Page Views",
-        query: {
-          target: "single",
-          connections: ["events_service"],
-          sql: "db.page_views.aggregate([{ $match: { ts: { $gte: ISODate('${datetime.from}'), $lte: ISODate('${datetime.to}') } } }, [[ { $match: { path: '${path}' } }, ]] { $group: { _id: { $dateTrunc: { date: '$ts', unit: 'day' } }, views: { $sum: 1 } } }, { $sort: { _id: 1 } }, { $project: { _id: 0, day: '$_id', views: 1 } }])",
-          dialect: "mongo",
-        },
-        view: { kind: "chart", chartType: "stat", yFields: ["views"] },
-      },
-    },
-    {
-      x: 4,
-      y: 0,
-      w: 8,
-      h: 4,
-      spec: {
-        title: "Page Views Over Time",
-        query: {
-          target: "single",
-          connections: ["events_service"],
-          sql: "db.page_views.aggregate([{ $match: { ts: { $gte: ISODate('${datetime.from}'), $lte: ISODate('${datetime.to}') } } }, { $group: { _id: { $dateTrunc: { date: '$ts', unit: 'day' } }, views: { $sum: 1 } } }, { $sort: { _id: 1 } }, { $project: { _id: 0, day: '$_id', views: 1 } }])",
-          dialect: "mongo",
-        },
-        view: { kind: "chart", chartType: "area", xField: "day", yFields: ["views"] },
-      },
-    },
-    {
-      x: 0,
-      y: 4,
-      w: 6,
-      h: 8,
-      spec: {
-        title: "Top Routes",
-        query: {
-          target: "single",
-          connections: ["events_service"],
-          sql: "db.page_views.aggregate([{ $group: { _id: '$path', views: { $sum: 1 } } }, { $sort: { views: -1 } }, { $limit: 8 }, { $project: { _id: 0, path: '$_id', views: 1 } }])",
-          dialect: "mongo",
-        },
-        view: { kind: "chart", chartType: "bar-horizontal", xField: "path", yFields: ["views"] },
-      },
-    },
-    {
-      x: 6,
-      y: 4,
-      w: 6,
-      h: 8,
-      spec: {
-        title: "Device Share",
-        query: {
-          target: "single",
-          connections: ["events_service"],
-          sql: "db.sessions.aggregate([{ $group: { _id: '$device', sessions: { $sum: 1 } } }, { $sort: { sessions: -1 } }, { $limit: 6 }, { $project: { _id: 0, device: '$_id', sessions: 1 } }])",
-          dialect: "mongo",
-        },
-        view: { kind: "chart", chartType: "pie", xField: "device", yFields: ["sessions"] },
-      },
-    },
-  ],
-};
-
-export const SAMPLE_DASHBOARDS: SampleDashboardTemplate[] = [
-  {
-    id: "commerce",
-    name: COMMERCE_EXPORT.name,
-    subtitle:
-      "Multi-database Postgres + DuckDB federation with KPI sparklines, thresholds, stacked trends, gallery cards, and drill-down tables.",
-    highlights: [
-      "Stat + Gauge Thresholds",
-      "Collapsible Rows",
-      "Cross-DB Federation",
-      "Multi-Select + Autocomplete",
-      "Gallery + Table Link",
-    ],
-    exportData: COMMERCE_EXPORT,
-    results: [
-      DAILY_REVENUE_RESULT,
-      DAILY_REVENUE_RESULT,
-      makeResult([{ name: "fulfillment_pct", type: "numeric" }], [{ fulfillment_pct: 94.2 }], ["orders_service"], "SELECT ..."),
-      REGION_SERIES_RESULT,
-      CATEGORY_BREAKDOWN_RESULT,
-      GALLERY_RESULT,
-      ORDERS_TABLE_RESULT,
-    ],
-  },
-  {
-    id: "support",
-    name: SUPPORT_OPS_EXPORT.name,
-    subtitle:
-      "MySQL operational desk combining SLA gauges, high-is-bad KPI alerts, load heatmaps, single-record spotlight, and Kanban workflow.",
-    highlights: ["High-is-Bad Thresholds", "2D Heatmap", "Kanban Board", "Single-Record Card", "30s Auto-Refresh"],
-    exportData: SUPPORT_OPS_EXPORT,
-    results: [
-      makeResult(
-        [
-          { name: "day", type: "date" },
-          { name: "open_tickets", type: "bigint" },
-        ],
-        [
-          { day: "2026-12-03", open_tickets: 14 },
-          { day: "2026-12-04", open_tickets: 18 },
-          { day: "2026-12-05", open_tickets: 21 },
-          { day: "2026-12-06", open_tickets: 16 },
-          { day: "2026-12-07", open_tickets: 12 },
-        ],
-        ["support_service"],
-        "SELECT ...",
-      ),
-      SLA_GAUGE_RESULT,
-      makeResult(
-        [
-          { name: "day", type: "date" },
-          { name: "avg_mins", type: "numeric" },
-        ],
-        [
-          { day: "2026-12-03", avg_mins: 28.4 },
-          { day: "2026-12-04", avg_mins: 24.1 },
-          { day: "2026-12-05", avg_mins: 22.8 },
-          { day: "2026-12-06", avg_mins: 19.5 },
-          { day: "2026-12-07", avg_mins: 17.2 },
-        ],
-        ["support_service"],
-        "SELECT ...",
-      ),
-      HEATMAP_RESULT,
-      RECORD_RESULT,
-      KANBAN_RESULT,
-    ],
-  },
-  {
-    id: "telemetry",
-    name: TELEMETRY_EXPORT.name,
-    subtitle:
-      "MongoDB native aggregate() pipelines with ISODate time filtering, optional [[ $match ]] stages, area curves, and device share.",
-    highlights: ["MongoDB aggregate()", "Optional [[ $match ]] Stage", "ISODate Filtering", "Area + Pie + Ranked Bar"],
-    exportData: TELEMETRY_EXPORT,
-    results: [
-      makeResult(
-        [
-          { name: "day", type: "date" },
-          { name: "views", type: "bigint" },
-        ],
-        [
-          { day: "2026-12-01", views: 3420 },
-          { day: "2026-12-02", views: 4180 },
-          { day: "2026-12-03", views: 3910 },
-          { day: "2026-12-04", views: 4850 },
-          { day: "2026-12-05", views: 5490 },
-          { day: "2026-12-06", views: 5120 },
-          { day: "2026-12-07", views: 6280 },
-        ],
-        ["events_service"],
-        "db.page_views.aggregate(...)",
-      ),
-      makeResult(
-        [
-          { name: "day", type: "date" },
-          { name: "views", type: "bigint" },
-        ],
-        [
-          { day: "2026-12-01", views: 3420 },
-          { day: "2026-12-02", views: 4180 },
-          { day: "2026-12-03", views: 3910 },
-          { day: "2026-12-04", views: 4850 },
-          { day: "2026-12-05", views: 5490 },
-          { day: "2026-12-06", views: 5120 },
-          { day: "2026-12-07", views: 6280 },
-        ],
-        ["events_service"],
-        "db.page_views.aggregate(...)",
-      ),
-      makeResult(
-        [
-          { name: "path", type: "text" },
-          { name: "views", type: "bigint" },
-        ],
-        [
-          { path: "/pricing", views: 9420 },
-          { path: "/docs/quickstart", views: 7180 },
-          { path: "/dashboards", views: 6240 },
-          { path: "/signup", views: 4110 },
-          { path: "/changelog", views: 2390 },
-        ],
-        ["events_service"],
-        "db.page_views.aggregate(...)",
-      ),
-      makeResult(
-        [
-          { name: "device", type: "text" },
-          { name: "sessions", type: "bigint" },
-        ],
-        [
-          { device: "Desktop", sessions: 14200 },
-          { device: "Mobile", sessions: 7850 },
-          { device: "Tablet", sessions: 1640 },
-        ],
-        ["events_service"],
-        "db.sessions.aggregate(...)",
-      ),
-    ],
   },
 ];
